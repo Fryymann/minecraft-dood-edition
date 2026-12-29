@@ -3,7 +3,7 @@
 	"id": "familyworld",
 	"version": "${version}",
 	"name": "Family World",
-	"description": "Our family's own Minecraft mod. Starts with a Super Saiyan transformation.",
+	"description": "Our family's own Minecraft mod. Every player designs their own power form.",
 	"authors": ["Dood"],
 	"license": "All-Rights-Reserved",
 	"environment": "*",
