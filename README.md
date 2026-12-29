@@ -36,7 +36,7 @@ If you use another launcher, such as Prism, add `--minecraft-dir` and the instan
 
 ## Change the mod
 
-**Keep it original.** Ideas can be inspired by shows, games, films and books, but the mod only contains our own generic versions of them. Don't use names, characters, logos, artwork, music, sounds or signature looks that belong to someone else, in the game, the code, file names or release notes. Super mode is the example to follow.
+**Keep it original.** Ideas can be inspired by shows, games, films and books, but the mod only contains our own generic versions of them. Don't use names, characters, logos, artwork, music or sounds that belong to someone else, in the game, the code, file names or release notes.
 
 From a clone of this repository, run `./update-game.py`. It has the same menu, plus an option to build your own changes and put them in your game.
 

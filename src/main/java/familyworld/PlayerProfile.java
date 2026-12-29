@@ -27,7 +27,7 @@ public record PlayerProfile(String formName, HairStyle hairStyle, int hairSize, 
 	public static final int MAX_EYE_HEIGHT = 2;
 
 	public static final PlayerProfile DEFAULT =
-			new PlayerProfile(DEFAULT_NAME, HairStyle.SPIKY, 100, 0x8A3FFC, 0xFFB020, 0, 0x35D0FF, false);
+			new PlayerProfile(DEFAULT_NAME, HairStyle.SPIKY, 100, 0xFFDD40, 0x18C8B8, 0, 0xFFB928, false);
 
 	/** For the file on the player's computer and for the world save. A missing or unreadable setting gets its default. */
 	public static final Codec<PlayerProfile> CODEC = RecordCodecBuilder.create(i -> i.group(
