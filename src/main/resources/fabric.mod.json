@@ -1,0 +1,21 @@
+{
+	"schemaVersion": 1,
+	"id": "familyworld",
+	"version": "${version}",
+	"name": "Family World",
+	"description": "Our family's own Minecraft mod. Starts with a Super Saiyan transformation.",
+	"authors": ["Dood"],
+	"license": "All-Rights-Reserved",
+	"environment": "*",
+	"entrypoints": {
+		"main": ["familyworld.FamilyWorld"],
+		"client": ["familyworld.client.FamilyWorldClient"]
+	},
+	"mixins": [{"config": "familyworld.client.mixins.json", "environment": "client"}],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.4.1",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

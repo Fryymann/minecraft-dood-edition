@@ -1,0 +1,7 @@
+{
+	"key.category.familyworld.main": "Family World",
+	"key.familyworld.transform": "Super Saiyan: Transform / Power Down",
+	"message.familyworld.locked": "You haven't unlocked Super Saiyan yet.",
+	"command.familyworld.granted": "%s can now go Super Saiyan.",
+	"command.familyworld.revoked": "%s can no longer go Super Saiyan."
+}

@@ -1,0 +1,141 @@
+package familyworld;
+
+import java.util.List;
+
+import com.mojang.serialization.Codec;
+
+import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.Holder;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+
+/** Super Saiyan rules. All of this runs on the server; clients only read {@link #FORM}. */
+public final class Saiyan {
+	public static final int BASE = 0;
+	public static final int CHARGING = 1;
+	public static final int SUPER = 2;
+
+	/** How long the power-up lasts before the transformation, in ticks (20 = one second). */
+	public static final int CHARGE_TICKS = 40;
+
+	/** Current form, visible to every player nearby. Resets on death and on leaving the world. */
+	public static final AttachmentType<Integer> FORM = AttachmentRegistry.create(FamilyWorld.id("saiyan_form"),
+			b -> b.syncWith(ByteBufCodecs.VAR_INT, AttachmentSyncPredicate.all()));
+
+	/** Whether this player may transform. Saved with the player. */
+	public static final AttachmentType<Boolean> UNLOCKED = AttachmentRegistry.create(FamilyWorld.id("saiyan_unlocked"),
+			b -> b.persistent(Codec.BOOL).copyOnDeath());
+
+	private static final AttachmentType<Integer> CHARGE = AttachmentRegistry.create(FamilyWorld.id("saiyan_charge"));
+
+	private record Boost(Holder<Attribute> attribute, double amount, Operation operation) { }
+
+	/** Tune the power level here. */
+	private static final List<Boost> BOOSTS = List.of(
+			new Boost(Attributes.ATTACK_DAMAGE, 6.0, Operation.ADD_VALUE),
+			new Boost(Attributes.MOVEMENT_SPEED, 0.4, Operation.ADD_MULTIPLIED_BASE),
+			new Boost(Attributes.JUMP_STRENGTH, 0.6, Operation.ADD_MULTIPLIED_BASE),
+			new Boost(Attributes.SAFE_FALL_DISTANCE, 12.0, Operation.ADD_VALUE),
+			new Boost(Attributes.KNOCKBACK_RESISTANCE, 0.5, Operation.ADD_VALUE));
+
+	private Saiyan() { }
+
+	static void initialize() {
+		PayloadTypeRegistry.serverboundPlay().register(TogglePayload.TYPE, TogglePayload.CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(TogglePayload.TYPE, (payload, context) -> toggle(context.player()));
+		ServerTickEvents.END_SERVER_TICK.register(server -> server.getPlayerList().getPlayers().forEach(Saiyan::tick));
+	}
+
+	public static int form(net.minecraft.world.entity.Entity entity) {
+		return entity.getAttachedOrElse(FORM, BASE);
+	}
+
+	/** The person hosting a single-player or LAN world can always transform. Everyone else needs /saiyan grant. */
+	public static boolean canTransform(ServerPlayer player) {
+		return player.getAttachedOrElse(UNLOCKED, false)
+				|| player.level().getServer().isSingleplayerOwner(player.nameAndId());
+	}
+
+	public static void toggle(ServerPlayer player) {
+		if (form(player) != BASE) {
+			powerDown(player);
+		} else if (!canTransform(player)) {
+			player.sendSystemMessage(Component.translatable("message.familyworld.locked"));
+		} else if (player.isAlive() && !player.isSpectator()) {
+			player.setAttached(CHARGE, 0);
+			player.setAttached(FORM, CHARGING);
+			sound(player, SoundEvents.BEACON_ACTIVATE, 1.0F, 1.4F);
+		}
+	}
+
+	public static void powerDown(ServerPlayer player) {
+		if (form(player) == BASE) return;
+		player.removeAttached(FORM);
+		player.removeAttached(CHARGE);
+		setBoosts(player, false);
+		sound(player, SoundEvents.BEACON_DEACTIVATE, 0.8F, 1.6F);
+	}
+
+	private static void tick(ServerPlayer player) {
+		int form = form(player);
+		if (form == BASE) return;
+		if (!player.isAlive() || player.isSpectator()) {
+			powerDown(player);
+			return;
+		}
+
+		ServerLevel level = player.level();
+		if (form == CHARGING) {
+			int charge = player.getAttachedOrElse(CHARGE, 0) + 1;
+			player.setAttached(CHARGE, charge);
+			// A ring of energy that closes in on the player as the charge builds.
+			double radius = 2.0 * (1.0 - (double) charge / CHARGE_TICKS) + 0.5;
+			for (int i = 0; i < 4; i++) {
+				double angle = charge * 0.4 + i * Math.PI / 2;
+				level.sendParticles(new DustParticleOptions(0xFFD93B, 1.4F),
+						player.getX() + Math.cos(angle) * radius, player.getY() + 0.1 + charge * 0.045,
+						player.getZ() + Math.sin(angle) * radius, 2, 0.05, 0.1, 0.05, 0.0);
+			}
+			if (charge >= CHARGE_TICKS) {
+				player.setAttached(FORM, SUPER);
+				setBoosts(player, true);
+				level.sendParticles(ParticleTypes.ELECTRIC_SPARK, player.getX(), player.getY() + 1, player.getZ(), 80, 0.6, 1.0, 0.6, 0.8);
+				level.sendParticles(ParticleTypes.EXPLOSION, player.getX(), player.getY() + 1, player.getZ(), 1, 0, 0, 0, 0);
+				sound(player, SoundEvents.LIGHTNING_BOLT_THUNDER, 0.7F, 1.6F);
+			}
+		} else if (player.tickCount % 4 == 0) {
+			level.sendParticles(new DustParticleOptions(0xFFE66B, 0.9F),
+					player.getX(), player.getY() + 0.9, player.getZ(), 2, 0.4, 0.7, 0.4, 0.0);
+		}
+	}
+
+	private static void setBoosts(ServerPlayer player, boolean on) {
+		for (Boost boost : BOOSTS) {
+			AttributeInstance attribute = player.getAttribute(boost.attribute());
+			if (attribute == null) continue;
+			attribute.removeModifier(FamilyWorld.id("super_saiyan"));
+			if (on) attribute.addTransientModifier(new AttributeModifier(FamilyWorld.id("super_saiyan"), boost.amount(), boost.operation()));
+		}
+	}
+
+	private static void sound(ServerPlayer player, SoundEvent sound, float volume, float pitch) {
+		player.level().playSound(null, player.getX(), player.getY(), player.getZ(), sound, SoundSource.PLAYERS, volume, pitch);
+	}
+}
