@@ -9,7 +9,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 
 import familyworld.HairStyle;
 import familyworld.PlayerProfile;
-import familyworld.Saiyan;
+import familyworld.SuperMode;
 import familyworld.client.ProfileScreen;
 import familyworld.client.ProfileStore;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -54,7 +54,7 @@ public class ProfileClientTest implements FabricClientGameTest {
 			expect(world, context, PlayerProfile.DEFAULT);
 
 			openEditor(context);
-			retype(context, "Name of your form", "Ultra Dood");
+			retype(context, "Name of your super mode", "Ultra Dood");
 			click(context, "Hair: Spiky");
 			click(context, "Hair color #2F6BFF");
 			click(context, "Eye color #E8283C");
@@ -71,7 +71,7 @@ public class ProfileClientTest implements FabricClientGameTest {
 
 			context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
 			context.getInput().pressKey(InputConstants.KEY_G);
-			context.waitTicks(Saiyan.CHARGE_TICKS + 10);
+			context.waitTicks(SuperMode.CHARGE_TICKS + 10);
 			context.takeScreenshot("profile-3-transformed");
 			context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
 			gallery(context, world);
@@ -101,6 +101,13 @@ public class ProfileClientTest implements FabricClientGameTest {
 			if (!loaded.equals(PlayerProfile.DEFAULT.withFormName("Kid").withHairSize(PlayerProfile.MAX_HAIR_SIZE))) {
 				throw new AssertionError("unexpected profile " + loaded);
 			}
+
+			// Looks saved before 0.4.0 keep everything except the old starting name.
+			Files.writeString(ProfileStore.file(client), "{\"form_name\": \"Super Saiyan\", \"hair_color\": 3107839}");
+			loaded = ProfileStore.load(client).orElseThrow();
+			if (!loaded.equals(PlayerProfile.DEFAULT.withFormName("Super Mode").withHairColor(3107839))) {
+				throw new AssertionError("unexpected profile " + loaded);
+			}
 			Files.delete(ProfileStore.file(client));
 		});
 	}
@@ -111,14 +118,14 @@ public class ProfileClientTest implements FabricClientGameTest {
 		for (boolean back : List.of(false, true)) {
 			world.getServer().runOnServer(server -> {
 				ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-				Saiyan.powerDown(player);
+				SuperMode.powerDown(player);
 				BlockPos floor = player.blockPosition();
 				for (HairStyle style : HairStyle.values()) {
 					int i = style.ordinal();
 					var mannequin = EntityTypes.MANNEQUIN.create(player.level(), EntitySpawnReason.COMMAND);
 					mannequin.snapTo(floor.getX() + 0.5 + (i - 2.5) * 2.2, floor.getY(), floor.getZ() + (back ? -7 : 7), 180, 0);
 					mannequin.setYHeadRot(180);
-					mannequin.setAttached(Saiyan.FORM, Saiyan.SUPER);
+					mannequin.setAttached(SuperMode.FORM, SuperMode.SUPER);
 					mannequin.setAttached(PlayerProfile.ATTACHMENT, PlayerProfile.DEFAULT.withHairStyle(style)
 							.withHairColor(colors[i]).withAuraColor(colors[i]).withEyeColor(colors[(i + 3) % 6]));
 					player.level().addFreshEntity(mannequin);

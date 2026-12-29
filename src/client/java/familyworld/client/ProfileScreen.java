@@ -9,7 +9,7 @@ import com.mojang.logging.LogUtils;
 
 import familyworld.HairStyle;
 import familyworld.PlayerProfile;
-import familyworld.Saiyan;
+import familyworld.SuperMode;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.AbstractSliderButton;
@@ -27,7 +27,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 
-/** Where a player designs their power form. Nothing changes for anyone until they press Save. */
+/** Where a player designs their super mode. Nothing changes for anyone until they press Save. */
 public class ProfileScreen extends Screen {
 	private static final int[] SWATCHES = {
 			0xFFDD40, 0xFF8A1F, 0xE8283C, 0xFF6FB5, 0xA04DFF, 0x2F6BFF, 0x18C8B8, 0x3CD848, 0xF4F4F4, 0x2A2A32};
@@ -144,7 +144,7 @@ public class ProfileScreen extends Screen {
 	/** The player as they are now, but transformed and wearing the look being edited. */
 	private EntityRenderState preview() {
 		AvatarRenderState state = (AvatarRenderState) minecraft.getEntityRenderDispatcher().getRenderer(player).createRenderState(player, 1.0F);
-		state.setData(FamilyWorldClient.FORM, Saiyan.SUPER);
+		state.setData(FamilyWorldClient.FORM, SuperMode.SUPER);
 		state.setData(FamilyWorldClient.PROFILE, profile);
 		state.shadowPieces.clear();
 		state.outlineColor = 0;

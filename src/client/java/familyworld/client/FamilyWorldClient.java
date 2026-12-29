@@ -18,7 +18,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 
 public class FamilyWorldClient implements ClientModInitializer {
-	public static final RenderStateDataKey<Integer> FORM = RenderStateDataKey.create(() -> "familyworld saiyan form");
+	public static final RenderStateDataKey<Integer> FORM = RenderStateDataKey.create(() -> "familyworld super mode form");
 	public static final RenderStateDataKey<PlayerProfile> PROFILE = RenderStateDataKey.create(() -> "familyworld profile");
 
 	private static final KeyMapping.Category KEYS = KeyMapping.Category.register(FamilyWorld.id("main"));
@@ -39,7 +39,7 @@ public class FamilyWorldClient implements ClientModInitializer {
 
 		LivingEntityRenderLayerRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
 			if (renderer instanceof AvatarRenderer<?> avatar) {
-				helper.register(new SaiyanLayer(avatar, context.getModelSet()));
+				helper.register(new SuperModeLayer(avatar, context.getModelSet()));
 			}
 		});
 
