@@ -12,9 +12,13 @@ import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 
-/** Spiky golden hair, in head space: the head is the box from (-4, -8, -4) to (4, 0, 4) and -y is up. */
+/** Spiky golden hair and teal eyes, in head space: the head is the box from (-4, -8, -4) to (4, 0, 4) and -y is up. */
 public class HairModel extends EntityModel<AvatarRenderState> {
 	public static final ModelLayerLocation LAYER = new ModelLayerLocation(FamilyWorld.id("saiyan_hair"), "main");
+
+	/** Top of the eye row. The face runs from -8 (hairline) to 0 (chin), so -4 is the fifth row down. */
+	private static final float EYE_Y = -4;
+	private static final float EYE_Z = -4.05F;
 
 	public HairModel(ModelPart root) {
 		super(root);
@@ -41,8 +45,16 @@ public class HairModel extends EntityModel<AvatarRenderState> {
 		spike(root, "low_back", 0, -3.5F, 3, 6, 2.6F, -78, 0, 12, 0);
 		// Bangs start at the hairline and fall over the forehead.
 		spike(root, "bang_left", 3, -7.6F, -4.2F, 2.6F, 1.4F, 8, 165, 0, 6);
-		spike(root, "bang_mid", -0.6F, -7.6F, -4.3F, 2.6F, 1.7F, 8, -172, 0, -8);
+		spike(root, "bang_mid", -0.6F, -7.6F, -4.3F, 2.6F, 1.15F, 8, -172, 0, -8);
 		spike(root, "bang_right", -3.2F, -7.6F, -4.2F, 2.4F, 1.3F, 8, -165, 0, -6);
+
+		// Eyes, one skin pixel each, where most skins have them: whites on the outside, teal on the inside.
+		// They sit just in front of the face and behind the skin's hat layer.
+		root.addOrReplaceChild("eyes", CubeListBuilder.create()
+				.texOffs(48, 0).addBox(-3, EYE_Y, EYE_Z, 1, 1, 0)
+				.texOffs(48, 8).addBox(-2, EYE_Y, EYE_Z, 1, 1, 0)
+				.texOffs(48, 8).addBox(1, EYE_Y, EYE_Z, 1, 1, 0)
+				.texOffs(48, 0).addBox(2, EYE_Y, EYE_Z, 1, 1, 0), PartPose.ZERO);
 		return LayerDefinition.create(mesh, 64, 64);
 	}
 
