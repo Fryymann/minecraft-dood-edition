@@ -28,10 +28,8 @@ public class FamilyWorldClient implements ClientModInitializer {
 
 	private static final KeyMapping TRANSFORM = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 			"key.familyworld.transform", InputConstants.Type.KEYBOARD, InputConstants.KEY_G, KEYS));
-	private static final KeyMapping EDIT_PROFILE = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-			"key.familyworld.profile", InputConstants.Type.KEYBOARD, InputConstants.KEY_H, KEYS));
-	private static final KeyMapping SKILLS = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-			"key.familyworld.skills", InputConstants.Type.KEYBOARD, InputConstants.KEY_K, KEYS));
+	static final KeyMapping MENU = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+			"key.familyworld.menu", InputConstants.Type.KEYBOARD, InputConstants.KEY_K, KEYS));
 
 	@Override
 	public void onInitializeClient() {
@@ -56,11 +54,8 @@ public class FamilyWorldClient implements ClientModInitializer {
 					ClientPlayNetworking.send(TogglePayload.INSTANCE);
 				}
 			}
-			while (EDIT_PROFILE.consumeClick()) {
-				if (client.player != null) client.gui.setScreen(new ProfileScreen(client.player));
-			}
-			while (SKILLS.consumeClick()) {
-				if (client.player != null) client.gui.setScreen(new SkillsScreen(client.player));
+			while (MENU.consumeClick()) {
+				if (client.player != null) MenuScreen.open(client, client.player);
 			}
 		});
 

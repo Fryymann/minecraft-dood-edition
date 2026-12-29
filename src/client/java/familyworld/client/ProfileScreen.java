@@ -17,7 +17,6 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.social.EntityPortraitWidget;
 import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -28,7 +27,7 @@ import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 
 /** Where a player designs their super mode. Nothing changes for anyone until they press Save. */
-public class ProfileScreen extends Screen {
+public class ProfileScreen extends MenuScreen {
 	private static final int[] SWATCHES = {
 			0xFFDD40, 0xFF8A1F, 0xE8283C, 0xFF6FB5, 0xA04DFF, 0x2F6BFF, 0x18C8B8, 0x3CD848, 0xF4F4F4, 0x2A2A32};
 	private static final int PANEL = 214;
@@ -48,8 +47,9 @@ public class ProfileScreen extends Screen {
 
 	@Override
 	protected void init() {
+		super.init();
 		panelX = width - PANEL - Math.max(8, (width - 2 * PANEL) / 4);
-		panelY = Math.max(18, (height - 212) / 2);
+		panelY = Math.max(CONTENT_TOP, (height - 192) / 2);
 		int half = PANEL / 2 - 2;
 		int right = panelX + PANEL - half;
 		int y = panelY;
@@ -128,7 +128,6 @@ public class ProfileScreen extends Screen {
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		super.extractRenderState(graphics);
-		graphics.centeredText(font, title, width / 2, 6, 0xFFFFFFFF);
 		int y = panelY + 2 * ROW - 2;
 		for (String key : new String[] {"hair_color", "eye_color", "aura_color"}) {
 			graphics.text(font, Component.translatable("screen.familyworld." + key), panelX, y, 0xFFC8C8C8);
@@ -136,9 +135,9 @@ public class ProfileScreen extends Screen {
 		}
 
 		int bottom = height - 8;
-		float size = Math.min((bottom - 18) / 3.6F, panelX / 2.2F);
+		float size = Math.min((bottom - CONTENT_TOP) / 3.6F, panelX / 2.2F);
 		// Sits below the middle, because the hair and aura reach well above the head.
-		EntityPortraitWidget.extractEntityInInventoryFollowsMouse(graphics, 4, 18, panelX - 4, bottom, size, 0.35F, 0.025F, preview());
+		EntityPortraitWidget.extractEntityInInventoryFollowsMouse(graphics, 4, CONTENT_TOP, panelX - 4, bottom, size, 0.35F, 0.025F, preview());
 	}
 
 	/** The player as they are now, but transformed and wearing the look being edited. */
@@ -150,11 +149,6 @@ public class ProfileScreen extends Screen {
 		state.outlineColor = 0;
 		state.nameTag = null;
 		return state;
-	}
-
-	@Override
-	public boolean isPauseScreen() {
-		return false;
 	}
 
 	private static final class Swatch extends AbstractButton {
