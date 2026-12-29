@@ -13,7 +13,7 @@ import net.minecraft.util.Mth;
 
 /** A ring of flame tongues that flicker around the whole body. Feet are at y = 24. */
 public class AuraModel extends EntityModel<AvatarRenderState> {
-	public static final ModelLayerLocation LAYER = new ModelLayerLocation(FamilyWorld.id("saiyan_aura"), "main");
+	public static final ModelLayerLocation LAYER = new ModelLayerLocation(FamilyWorld.id("super_mode_aura"), "main");
 	private static final int FLAMES = 9;
 
 	private final ModelPart[] flames = new ModelPart[FLAMES];

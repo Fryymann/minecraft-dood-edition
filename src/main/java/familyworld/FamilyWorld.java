@@ -8,8 +8,9 @@ public class FamilyWorld implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
-		Saiyan.initialize();
-		SaiyanCommand.initialize();
+		SuperMode.initialize();
+		SuperModeCommand.initialize();
+		OldSaves.initialize();
 	}
 
 	public static Identifier id(String path) {

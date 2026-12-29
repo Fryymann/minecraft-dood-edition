@@ -2,17 +2,17 @@
 
 Our own Minecraft Java Edition mod. It uses Fabric on Minecraft 26.4.1.
 
-## Power forms
+## Super mode
 
 Press **G** to charge up and transform, and G again to power down.
 
-Press **H** to design your own form: its name, hair style, hair size, hair, eye and aura colors, eye height, and lightning. If the eyes don't line up with your skin, use the eye height slider. Everyone starts as a Super Saiyan. Both keys can be changed in Options > Controls.
+Press **H** to design your own super mode: its name, hair style, hair size, hair, eye and aura colors, eye height, and lightning. If the eyes don't line up with your skin, use the eye height slider. Everyone starts with the same look, called Super Mode. Both keys can be changed in Options > Controls.
 
 Save keeps your look in `config/familyworld/profiles/` in your Minecraft folder, one file per Minecraft account. It follows you into every world, and other players with the mod see it. Looks don't change strength or speed.
 
-The world's host can always transform. Everyone else needs `/saiyan grant <player>` once per world from someone with cheats on, and `/saiyan revoke <player>` takes it away.
+The world's host can always transform. Everyone else needs `/supermode grant <player>` once per world from someone with cheats on, and `/supermode revoke <player>` takes it away.
 
-The damage, speed, jump and fall numbers are in `BOOSTS` in `src/main/java/familyworld/Saiyan.java`. The settings in a profile are in `PlayerProfile.java`, and the hair shapes are in `HairModel.java`.
+The damage, speed, jump and fall numbers are in `BOOSTS` in `src/main/java/familyworld/SuperMode.java`. The settings in a profile are in `PlayerProfile.java`, and the hair shapes are in `HairModel.java`.
 
 ## Build and run
 
@@ -40,6 +40,8 @@ It gets the latest project code, shows which version you have, asks before chang
 It finds the usual Minecraft folder by itself. If yours is somewhere else, or you use another launcher such as Prism, copy `.env.example` to `.env` and set `FAMILY_WORLD_MINECRAFT_DIR` there.
 
 ## Change the mod
+
+**Keep it original.** Ideas can be inspired by shows, games, films and books, but the mod only contains our own generic versions of them. Don't use names, characters, logos, artwork, music or sounds that belong to someone else, in the game, the code, file names or release notes.
 
 `./update` also has an option to build your own changes and put them in your game. It only gets new code when you are on `main`, so work on another branch is left alone.
 

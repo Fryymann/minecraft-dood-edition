@@ -12,13 +12,13 @@ import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
-/** /saiyan grant|revoke &lt;players&gt; */
-final class SaiyanCommand {
-	private SaiyanCommand() { }
+/** /supermode grant|revoke &lt;players&gt; */
+final class SuperModeCommand {
+	private SuperModeCommand() { }
 
 	static void initialize() {
 		CommandRegistrationCallback.EVENT.register((dispatcher, registries, environment) -> dispatcher.register(
-				Commands.literal("saiyan")
+				Commands.literal("supermode")
 						.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
 						.then(change("grant", true))
 						.then(change("revoke", false))));
@@ -28,8 +28,8 @@ final class SaiyanCommand {
 		return Commands.literal(name).then(Commands.argument("players", EntityArgument.players()).executes(context -> {
 			Collection<ServerPlayer> players = EntityArgument.getPlayers(context, "players");
 			for (ServerPlayer player : players) {
-				player.setAttached(Saiyan.UNLOCKED, unlocked);
-				if (!unlocked) Saiyan.powerDown(player);
+				player.setAttached(SuperMode.UNLOCKED_TIER, unlocked ? 1 : 0);
+				if (!unlocked) SuperMode.powerDown(player);
 				context.getSource().sendSuccess(() -> Component.translatable(
 						unlocked ? "command.familyworld.granted" : "command.familyworld.revoked", player.getDisplayName()), true);
 			}

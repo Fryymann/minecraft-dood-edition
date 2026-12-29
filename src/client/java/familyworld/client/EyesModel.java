@@ -15,8 +15,8 @@ import net.minecraft.client.renderer.entity.state.AvatarRenderState;
  * so that only the irises are tinted. They sit just in front of the face and behind the skin's hat layer.
  */
 public class EyesModel extends EntityModel<AvatarRenderState> {
-	public static final ModelLayerLocation WHITES = new ModelLayerLocation(FamilyWorld.id("saiyan_eyes"), "whites");
-	public static final ModelLayerLocation IRISES = new ModelLayerLocation(FamilyWorld.id("saiyan_eyes"), "irises");
+	public static final ModelLayerLocation WHITES = new ModelLayerLocation(FamilyWorld.id("super_mode_eyes"), "whites");
+	public static final ModelLayerLocation IRISES = new ModelLayerLocation(FamilyWorld.id("super_mode_eyes"), "irises");
 
 	/** Top of the usual eye row. The face runs from -8 (hairline) to 0 (chin), so -4 is the fifth row down. */
 	private static final float EYE_Y = -4;

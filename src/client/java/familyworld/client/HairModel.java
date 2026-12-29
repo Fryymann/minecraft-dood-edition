@@ -18,7 +18,7 @@ import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 
 /**
  * The hair styles, in head space: the head is the box from (-4, -8, -4) to (4, 0, 4) and -y is up.
- * The texture is grey, and {@code SaiyanLayer} tints it with the player's colour.
+ * The texture is grey, and {@code SuperModeLayer} tints it with the player's colour.
  */
 public class HairModel extends EntityModel<AvatarRenderState> {
 	/**
@@ -51,7 +51,7 @@ public class HairModel extends EntityModel<AvatarRenderState> {
 	}
 
 	public static ModelLayerLocation layer(HairStyle style) {
-		return new ModelLayerLocation(FamilyWorld.id("saiyan_hair"), style.getSerializedName());
+		return new ModelLayerLocation(FamilyWorld.id("super_mode_hair"), style.getSerializedName());
 	}
 
 	@Override
