@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Puts the Family World mod, and the Fabric versions it needs, into the local Minecraft.
 
-Run it with no arguments for a menu. Works on Linux, and in WSL, where it updates the
+./update gets the latest code and then runs this. With no arguments it shows a menu. Works on Linux, and in WSL, where it updates the
 Windows game. Uses only Python's standard library.
 """
 import argparse
@@ -30,7 +30,7 @@ PROFILE = "family-world"
 REPO = Path(__file__).resolve().parent
 if not (REPO / "gradlew").is_file():
     REPO = None  # run straight from the web, without a copy of the project
-CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "family-world" / "minecraft-dir"
+GAME_VARIABLE = "FAMILY_WORLD_MINECRAFT_DIR"
 
 
 class Problem(Exception):
@@ -77,7 +77,7 @@ def windows_minecraft():
         path = subprocess.run(["wslpath", "-u", appdata], check=True, capture_output=True, encoding="utf-8").stdout.strip()
     except (OSError, subprocess.CalledProcessError) as error:
         raise Problem(f"Couldn't find the Windows Minecraft folder from WSL ({error}).\n"
-                      "Pass it yourself, such as --minecraft-dir /mnt/c/Users/you/AppData/Roaming/.minecraft")
+                      f"Set {GAME_VARIABLE} to it in .env. See .env.example.")
     return Path(path) / ".minecraft"
 
 
@@ -87,18 +87,12 @@ def launcher_files(game):
     return [game / name for name in names if (game / name).is_file()]
 
 
-def find_minecraft(chosen):
-    if chosen:
-        game = Path(chosen).expanduser().resolve()
+def find_minecraft():
+    if os.environ.get(GAME_VARIABLE):
+        game = Path(os.environ[GAME_VARIABLE]).expanduser()
         if not game.is_dir():
-            raise Problem(f"{game} isn't a folder.")
-        CONFIG.parent.mkdir(parents=True, exist_ok=True)
-        CONFIG.write_text(str(game), encoding="utf-8")
+            raise Problem(f"{GAME_VARIABLE} is set to {game}, but that isn't a folder.")
         return game
-    if CONFIG.is_file():
-        game = Path(CONFIG.read_text(encoding="utf-8").strip())
-        if game.is_dir():
-            return game
 
     if os.environ.get("WSL_DISTRO_NAME"):
         places = [windows_minecraft()]
@@ -109,7 +103,7 @@ def find_minecraft(chosen):
             return game
     raise Problem(f"Minecraft Java Edition isn't set up in {places[0]} yet.\n"
                   "Open the Minecraft Launcher, sign in, press Play on Java Edition once, close it, then run this again.\n"
-                  "If you use another launcher, such as Prism, run this once with --minecraft-dir and the instance's minecraft folder.")
+                  f"If you use another launcher, such as Prism, set {GAME_VARIABLE} to the instance's minecraft folder in .env. See .env.example.")
 
 
 def find_jars(game, pattern):
@@ -330,10 +324,9 @@ def main():
     parser = argparse.ArgumentParser(description="Update the Family World mod in your Minecraft.")
     parser.add_argument("action", nargs="?", choices=["latest", "build", "status"], help="skip the menu")
     parser.add_argument("-y", "--yes", action="store_true", help="don't ask before changing files")
-    parser.add_argument("--minecraft-dir", help="use this Minecraft folder, and remember it")
     args = parser.parse_args()
 
-    game = find_minecraft(args.minecraft_dir)
+    game = find_minecraft()
     action = args.action
     if action in (None, "status"):
         show_status(game)

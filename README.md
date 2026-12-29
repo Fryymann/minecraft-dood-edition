@@ -16,7 +16,7 @@ The damage, speed, jump and fall numbers are in `BOOSTS` in `src/main/java/famil
 
 ## Build and run
 
-You need JDK 25. If your system's Java is older, unpack one into `~/.local/share/jdks/temurin-25` and `./update-game.py` will build with it. For the commands below, set `JAVA_HOME` to that folder.
+You need JDK 25. If your system's Java is older, unpack one into `~/.local/share/jdks/temurin-25` and `./update` will build with it. For the commands below, set `JAVA_HOME` to that folder.
 
 - `./gradlew build` makes the mod file in `build/libs/`.
 - `./gradlew runClient` starts Minecraft with the mod loaded.
@@ -24,25 +24,30 @@ You need JDK 25. If your system's Java is older, unpack one into `~/.local/share
 
 ## Install or update
 
-First open the Minecraft Launcher, sign in, and press Play on Java Edition once. Then close the game and the launcher, and run this in a terminal:
+Do this once on each computer:
+
+1. Open the Minecraft Launcher, sign in, and press Play on Java Edition once. Then close the game and the launcher.
+2. Get the project: `git clone https://github.com/Fryymann/minecraft-dood-edition.git`
+
+Then, now and whenever there is a new version, run this in the project folder:
 
 ```
-python3 <(curl -fsSL https://raw.githubusercontent.com/Fryymann/minecraft-dood-edition/main/update-game.py)
+./update
 ```
 
-It shows which version you have, asks before changing anything, and installs the mod with the matching Fabric Loader and Fabric API. Run it again whenever there is a new version. It works on Linux, and in WSL, where it updates the Windows game.
+It gets the latest project code, shows which version you have, asks before changing your game, and installs the mod with the matching Fabric Loader and Fabric API. It works on Linux, and in WSL, where it updates the Windows game.
 
-If you use another launcher, such as Prism, add `--minecraft-dir` and the instance's `minecraft` folder to the end the first time. The script remembers it.
+It finds the usual Minecraft folder by itself. If yours is somewhere else, or you use another launcher such as Prism, copy `.env.example` to `.env` and set `FAMILY_WORLD_MINECRAFT_DIR` there.
 
 ## Change the mod
 
-From a clone of this repository, run `./update-game.py`. It has the same menu, plus an option to build your own changes and put them in your game.
+`./update` also has an option to build your own changes and put them in your game. It only gets new code when you are on `main`, so work on another branch is left alone.
 
 To share a change with everyone:
 
 1. Raise `version` in `gradle.properties`.
 2. Merge the change to `main`. GitHub builds the mod and publishes that version within a few minutes.
-3. Everyone runs the updater. Do this before playing together, so all the computers match.
+3. Everyone runs `./update`. Do this before playing together, so all the computers match.
 
 Changes merged without a new version number are not published. To change the Minecraft or Fabric versions, edit `gradle.properties`, and the updater follows it.
 

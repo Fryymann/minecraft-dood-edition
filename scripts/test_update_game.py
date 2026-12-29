@@ -8,6 +8,7 @@ import hashlib
 import http.server
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -59,7 +60,7 @@ class UpdateGameTest(unittest.TestCase):
              "digest": "sha256:" + hashlib.sha256(content).hexdigest()}]}))
 
     def run_script(self, *args, keys="", command=None, **env):
-        base = {key: value for key, value in os.environ.items() if key not in ("XDG_CONFIG_HOME", "WSL_DISTRO_NAME")}
+        base = {key: value for key, value in os.environ.items() if key not in ("FAMILY_WORLD_MINECRAFT_DIR", "WSL_DISTRO_NAME")}
         env = {**base, "FAMILY_WORLD_RELEASE_URL": f"{self.url}/latest.json", "HOME": str(self.home),
                "no_proxy": "127.0.0.1", **env}
         result = subprocess.run(command or [sys.executable, SCRIPT, *args], input=keys, env=env,
@@ -137,14 +138,53 @@ class UpdateGameTest(unittest.TestCase):
         self.assertIn("didn't download correctly", out)
         self.assertEqual(self.names(), before)
 
-    def test_other_launcher_folder_is_remembered(self):
-        instance = self.home / "prism/minecraft"
+    def test_folder_from_variable(self):
+        instance = self.home / "prism/mine craft"
         instance.mkdir(parents=True)
         self.publish("0.1.0", b"one")
-        out = self.run_script("latest", "-y", "--minecraft-dir", str(instance))[1]
+        out = self.run_script("latest", "-y", FAMILY_WORLD_MINECRAFT_DIR=str(instance))[1]
         self.assertIn("set this instance to Minecraft", out)
         self.assertTrue((instance / "mods/family-world-0.1.0.jar").exists())
-        self.assertIn("Nothing to do", self.run_script("latest", "-y")[1])
+        code, out = self.run_script("latest", "-y", FAMILY_WORLD_MINECRAFT_DIR="/nowhere")
+        self.assertEqual(code, 1)
+        self.assertIn("isn't a folder", out)
+
+    def test_update_command(self):
+        def git(where, *args):
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-C", where, *args],
+                           check=True, capture_output=True)
+
+        origin, clone = self.home / "origin", self.home / "my clone"
+        origin.mkdir()
+        for name in ("update", "update-game.py", "gradlew", "gradle.properties"):
+            shutil.copy(REPO / name, origin / name)
+        git(origin, "init", "-b", "main")
+        git(origin, "add", "-A")
+        git(origin, "commit", "-m", "one")
+        git(self.home, "clone", origin, clone)
+        with (origin / "update-game.py").open("a") as script:
+            script.write("print('newest script')\n")
+        git(origin, "commit", "-am", "two")
+
+        instance = self.home / "an instance"
+        instance.mkdir()
+        (clone / ".env").write_text('FAMILY_WORLD_MINECRAFT_DIR="$HOME/an instance"\n')
+        self.publish("0.1.0", b"one")
+        code, out = self.run_script(command=[clone / "update"], keys="1\ny\n")
+        self.assertEqual(code, 0, out)
+        self.assertIn("newest script", out)
+        self.assertIn("Build and install", out)
+        self.assertTrue((instance / "mods/family-world-0.1.0.jar").exists())
+
+        # Work on another branch is never touched, and being offline doesn't stop the update.
+        git(clone, "switch", "-c", "idea")
+        self.assertIn("on branch idea", self.run_script(command=[clone / "update", "status"])[1])
+        git(clone, "switch", "main")
+        origin.rename(self.home / "gone")
+        code, out = self.run_script(command=[clone / "update", "status"])
+        self.assertEqual(code, 0, out)
+        self.assertIn("uses the copy you have", out)
+        self.assertIn("matches the shared", out)
 
     def test_wsl_uses_the_windows_folder(self):
         self.open_launcher()
