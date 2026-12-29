@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Gets the latest project code, then opens the menu that updates the mod in your Minecraft.
+# Settings such as the game folder can go in a .env file. See .env.example.
+
+main() {
+	cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" || exit 1
+
+	local branch
+	branch="$(git branch --show-current)"
+	if [[ "$branch" == main ]]; then
+		echo "Getting the latest project code..."
+		git pull --quiet --ff-only origin main ||
+			echo "Couldn't get the latest code (see above), so this uses the copy you have."
+	else
+		echo "You're on branch ${branch:-(none)}, so your project code was left as it is."
+	fi
+
+	if [[ -f .env ]]; then
+		set -a
+		source ./.env
+		set +a
+	fi
+	exec python3 update-game.py "$@"
+}
+
+# Bash reads this whole file before main runs, so the pull can safely replace it.
+main "$@"
+exit
