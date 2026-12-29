@@ -26,10 +26,11 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 
-/** Super Saiyan rules. All of this runs on the server; clients only read {@link #FORM}. */
-public final class Saiyan {
+/** Super mode rules. All of this runs on the server; clients only read {@link #FORM}. */
+public final class SuperMode {
 	public static final int BASE = 0;
 	public static final int CHARGING = 1;
+	/** Super mode, the first tier. Higher tiers can take the numbers after it. */
 	public static final int SUPER = 2;
 
 	/** How long the power-up lasts before the transformation, in ticks (20 = one second). */
@@ -38,14 +39,14 @@ public final class Saiyan {
 	private static final int ANNOUNCE_DISTANCE = 64;
 
 	/** Current form, visible to every player nearby. Resets on death and on leaving the world. */
-	public static final AttachmentType<Integer> FORM = AttachmentRegistry.create(FamilyWorld.id("saiyan_form"),
+	public static final AttachmentType<Integer> FORM = AttachmentRegistry.create(FamilyWorld.id("super_mode_form"),
 			b -> b.syncWith(ByteBufCodecs.VAR_INT, AttachmentSyncPredicate.all()));
 
-	/** Whether this player may transform. Saved with the player. */
-	public static final AttachmentType<Boolean> UNLOCKED = AttachmentRegistry.create(FamilyWorld.id("saiyan_unlocked"),
-			b -> b.persistent(Codec.BOOL).copyOnDeath());
+	/** The highest super mode tier this player may use: 0 is none, 1 is super mode. Saved with the player. */
+	public static final AttachmentType<Integer> UNLOCKED_TIER = AttachmentRegistry.create(FamilyWorld.id("super_mode_tier"),
+			b -> b.persistent(Codec.INT).copyOnDeath());
 
-	private static final AttachmentType<Integer> CHARGE = AttachmentRegistry.create(FamilyWorld.id("saiyan_charge"));
+	private static final AttachmentType<Integer> CHARGE = AttachmentRegistry.create(FamilyWorld.id("super_mode_charge"));
 
 	private record Boost(Holder<Attribute> attribute, double amount, Operation operation) { }
 
@@ -57,7 +58,7 @@ public final class Saiyan {
 			new Boost(Attributes.SAFE_FALL_DISTANCE, 12.0, Operation.ADD_VALUE),
 			new Boost(Attributes.KNOCKBACK_RESISTANCE, 0.5, Operation.ADD_VALUE));
 
-	private Saiyan() { }
+	private SuperMode() { }
 
 	static void initialize() {
 		PayloadTypeRegistry.serverboundPlay().register(TogglePayload.TYPE, TogglePayload.CODEC);
@@ -65,16 +66,16 @@ public final class Saiyan {
 		PayloadTypeRegistry.serverboundPlay().register(ProfilePayload.TYPE, ProfilePayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(ProfilePayload.TYPE,
 				(payload, context) -> context.player().setAttached(PlayerProfile.ATTACHMENT, payload.profile()));
-		ServerTickEvents.END_SERVER_TICK.register(server -> server.getPlayerList().getPlayers().forEach(Saiyan::tick));
+		ServerTickEvents.END_SERVER_TICK.register(server -> server.getPlayerList().getPlayers().forEach(SuperMode::tick));
 	}
 
 	public static int form(net.minecraft.world.entity.Entity entity) {
 		return entity.getAttachedOrElse(FORM, BASE);
 	}
 
-	/** The person hosting a single-player or LAN world can always transform. Everyone else needs /saiyan grant. */
+	/** The person hosting a single-player or LAN world can always transform. Everyone else needs /supermode grant. */
 	public static boolean canTransform(ServerPlayer player) {
-		return player.getAttachedOrElse(UNLOCKED, false)
+		return player.getAttachedOrElse(UNLOCKED_TIER, 0) >= 1
 				|| player.level().getServer().isSingleplayerOwner(player.nameAndId());
 	}
 
@@ -151,8 +152,8 @@ public final class Saiyan {
 		for (Boost boost : BOOSTS) {
 			AttributeInstance attribute = player.getAttribute(boost.attribute());
 			if (attribute == null) continue;
-			attribute.removeModifier(FamilyWorld.id("super_saiyan"));
-			if (on) attribute.addTransientModifier(new AttributeModifier(FamilyWorld.id("super_saiyan"), boost.amount(), boost.operation()));
+			attribute.removeModifier(FamilyWorld.id("super_mode"));
+			if (on) attribute.addTransientModifier(new AttributeModifier(FamilyWorld.id("super_mode"), boost.amount(), boost.operation()));
 		}
 	}
 

@@ -5,7 +5,7 @@ import com.mojang.serialization.Codec;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.StringRepresentable;
 
-/** The hair a player can pick for their power form. Each shape is built in {@code HairModel}. */
+/** The hair a player can pick for their super mode. Each shape is built in {@code HairModel}. */
 public enum HairStyle implements StringRepresentable {
 	SPIKY("spiky"),
 	FLAME("flame"),

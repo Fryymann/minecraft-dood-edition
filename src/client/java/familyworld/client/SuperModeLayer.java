@@ -8,7 +8,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import familyworld.FamilyWorld;
 import familyworld.HairStyle;
 import familyworld.PlayerProfile;
-import familyworld.Saiyan;
+import familyworld.SuperMode;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.EntityModelSet;
 import net.minecraft.client.model.player.PlayerModel;
@@ -23,10 +23,10 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 
 /** Draws the hair and eyes (transformed only) and the aura (while charging too), in the player's own style and colours. */
-public class SaiyanLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
-	private static final Identifier HAIR = FamilyWorld.id("textures/entity/saiyan_hair.png");
-	private static final Identifier EYES = FamilyWorld.id("textures/entity/saiyan_eyes.png");
-	private static final Identifier AURA = FamilyWorld.id("textures/entity/saiyan_aura.png");
+public class SuperModeLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
+	private static final Identifier HAIR = FamilyWorld.id("textures/entity/super_mode_hair.png");
+	private static final Identifier EYES = FamilyWorld.id("textures/entity/super_mode_eyes.png");
+	private static final Identifier AURA = FamilyWorld.id("textures/entity/super_mode_aura.png");
 	private static final int EYE_WHITE = 0xF5FAFA;
 	private static final int FULL_BRIGHT = 0xF000F0;
 
@@ -35,7 +35,7 @@ public class SaiyanLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
 	private final EyesModel irises;
 	private final AuraModel aura;
 
-	public SaiyanLayer(RenderLayerParent<AvatarRenderState, PlayerModel> parent, EntityModelSet models) {
+	public SuperModeLayer(RenderLayerParent<AvatarRenderState, PlayerModel> parent, EntityModelSet models) {
 		super(parent);
 		for (HairStyle style : HairStyle.values()) {
 			hair.put(style, new HairModel(models.bakeLayer(HairModel.layer(style)), style));
@@ -48,13 +48,13 @@ public class SaiyanLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
 	@Override
 	public void submit(PoseStack poseStack, SubmitNodeCollector collector, int light, AvatarRenderState state, float yRot, float xRot) {
 		Integer form = state.getData(FamilyWorldClient.FORM);
-		if (form == null || form == Saiyan.BASE || state.isInvisible) return;
+		if (form == null || form == SuperMode.BASE || state.isInvisible) return;
 		PlayerProfile profile = state.getDataOrDefault(FamilyWorldClient.PROFILE, PlayerProfile.DEFAULT);
 
 		float scroll = state.ageInTicks * 0.03F;
 		draw(collector, aura, state, poseStack, RenderTypes.energySwirl(AURA, 0, scroll % 1.0F), profile.auraColor(), 0);
 
-		if (form == Saiyan.SUPER) {
+		if (form >= SuperMode.SUPER) {
 			poseStack.pushPose();
 			getParentModel().head.translateAndRotate(poseStack);
 			draw(collector, hair.get(profile.hairStyle()), state, poseStack, RenderTypes.entityCutout(HAIR), profile.hairColor(), state.outlineColor);

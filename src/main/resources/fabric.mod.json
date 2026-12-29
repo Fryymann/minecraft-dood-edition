@@ -3,7 +3,7 @@
 	"id": "familyworld",
 	"version": "${version}",
 	"name": "Family World",
-	"description": "Our family's own Minecraft mod. Every player designs their own power form.",
+	"description": "Our family's own Minecraft mod. Every player designs their own super mode.",
 	"authors": ["Dood"],
 	"license": "All-Rights-Reserved",
 	"environment": "*",

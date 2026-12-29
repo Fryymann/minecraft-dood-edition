@@ -11,14 +11,15 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 
 /**
- * One player's personal settings: what their power form is called and how it looks.
- * It only changes looks. Strength and speed are the same for everyone, see {@link Saiyan}.
+ * One player's personal settings: what their super mode is called and how it looks.
+ * It only changes looks. Strength and speed are the same for everyone, see {@link SuperMode}.
  *
  * <p>To add a setting, add it here, to both codecs, and to {@code ProfileScreen}.
  */
 public record PlayerProfile(String formName, HairStyle hairStyle, int hairSize, int hairColor, int eyeColor, int eyeHeight,
 		int auraColor, boolean lightning) {
 	public static final int MAX_NAME = 24;
+	static final String DEFAULT_NAME = "Super Mode";
 	/** Spike length, in percent. */
 	public static final int MIN_HAIR_SIZE = 50;
 	public static final int MAX_HAIR_SIZE = 150;
@@ -26,11 +27,11 @@ public record PlayerProfile(String formName, HairStyle hairStyle, int hairSize, 
 	public static final int MAX_EYE_HEIGHT = 2;
 
 	public static final PlayerProfile DEFAULT =
-			new PlayerProfile("Super Saiyan", HairStyle.SPIKY, 100, 0xFFDD40, 0x18C8B8, 0, 0xFFB928, false);
+			new PlayerProfile(DEFAULT_NAME, HairStyle.SPIKY, 100, 0xFFDD40, 0x18C8B8, 0, 0xFFB928, false);
 
 	/** For the file on the player's computer and for the world save. A missing or unreadable setting gets its default. */
 	public static final Codec<PlayerProfile> CODEC = RecordCodecBuilder.create(i -> i.group(
-			Codec.STRING.lenientOptionalFieldOf("form_name", DEFAULT.formName).forGetter(PlayerProfile::formName),
+			Codec.STRING.xmap(OldSaves::formName, name -> name).lenientOptionalFieldOf("form_name", DEFAULT.formName).forGetter(PlayerProfile::formName),
 			HairStyle.CODEC.lenientOptionalFieldOf("hair_style", DEFAULT.hairStyle).forGetter(PlayerProfile::hairStyle),
 			Codec.INT.lenientOptionalFieldOf("hair_size", DEFAULT.hairSize).forGetter(PlayerProfile::hairSize),
 			Codec.INT.lenientOptionalFieldOf("hair_color", DEFAULT.hairColor).forGetter(PlayerProfile::hairColor),
@@ -77,7 +78,7 @@ public record PlayerProfile(String formName, HairStyle hairStyle, int hairSize, 
 				.forEach(c -> {
 					if (clean.length() + Character.charCount(c) <= MAX_NAME) clean.appendCodePoint(c);
 				});
-		return clean.isEmpty() ? "Super Saiyan" : clean.toString();
+		return clean.isEmpty() ? DEFAULT_NAME : clean.toString();
 	}
 
 	public PlayerProfile withFormName(String value) {
