@@ -8,4 +8,5 @@
 *.bat           text eol=crlf
 
 
+/install        text eol=lf
 /update         text eol=lf

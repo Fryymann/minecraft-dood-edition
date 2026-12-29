@@ -16,7 +16,7 @@ The damage, speed, jump and fall numbers are in `BOOSTS` in `src/main/java/famil
 
 ## Build and run
 
-You need JDK 25. If your system's Java is older, unpack one into `~/.local/share/jdks/temurin-25` and `./update` will build with it. For the commands below, set `JAVA_HOME` to that folder.
+You need JDK 25. `./install` can download it into `~/.local/share/jdks/temurin-25`, and `./update` then builds with it. For the commands below, set `JAVA_HOME` to that folder.
 
 - `./gradlew build` makes the mod file in `build/libs/`.
 - `./gradlew runClient` starts Minecraft with the mod loaded.
@@ -24,20 +24,25 @@ You need JDK 25. If your system's Java is older, unpack one into `~/.local/share
 
 ## Install or update
 
-Do this once on each computer:
+On a new computer, open the Minecraft Launcher, sign in, press Play on Java Edition once, and close it again. Then run this in a terminal:
 
-1. Open the Minecraft Launcher, sign in, and press Play on Java Edition once. Then close the game and the launcher.
-2. Get the project: `git clone https://github.com/Fryymann/minecraft-dood-edition.git`
+```
+git clone https://github.com/Fryymann/minecraft-dood-edition.git
+cd minecraft-dood-edition
+./install
+```
 
-Then, now and whenever there is a new version, run this in the project folder:
+It finds your Minecraft, installs the mod with the matching Fabric Loader and Fabric API, and offers to download the JDK if you want to change the mod too. You only run it once.
+
+After that, whenever there is a new version, run this in the same folder:
 
 ```
 ./update
 ```
 
-It gets the latest project code, shows which version you have, asks before changing your game, and installs the mod with the matching Fabric Loader and Fabric API. It works on Linux, and in WSL, where it updates the Windows game.
+It gets the latest project code, shows which version you have, and asks before changing your game.
 
-It finds the usual Minecraft folder by itself. If yours is somewhere else, or you use another launcher such as Prism, copy `.env.example` to `.env` and set `FAMILY_WORLD_MINECRAFT_DIR` there.
+Both work on Linux, and in WSL, where they update the Windows game. `./install` also finds Prism Launcher instances, and saves the game folder you choose in `.env`. To change it later, edit `.env`, or run `./install` again after deleting it. `.env.example` lists the settings.
 
 ## Change the mod
 

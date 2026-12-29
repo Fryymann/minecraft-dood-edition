@@ -1,17 +1,22 @@
 #!/usr/bin/env python3
 """Puts the Family World mod, and the Fabric versions it needs, into the local Minecraft.
 
-./update gets the latest code and then runs this. With no arguments it shows a menu. Works on Linux, and in WSL, where it updates the
+./install runs this once with "setup". ./update gets the latest code and then runs this. With no arguments it shows a menu. Works on Linux, and in WSL, where it updates the
 Windows game. Uses only Python's standard library.
 """
 import argparse
 import hashlib
+import io
 import json
 import os
+import platform
 import re
+import shlex
 import shutil
 import subprocess
 import sys
+import tarfile
+import tempfile
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
@@ -30,6 +35,11 @@ PROFILE = "family-world"
 REPO = Path(__file__).resolve().parent
 if not (REPO / "gradlew").is_file():
     REPO = None  # run straight from the web, without a copy of the project
+JDK_URL = os.environ.get(
+    "FAMILY_WORLD_JDK_URL",
+    "https://api.adoptium.net/v3/assets/latest/25/hotspot?os=linux&image_type=jdk&vendor=eclipse&architecture=",
+)
+JDKS = Path.home() / ".local/share/jdks"
 GAME_VARIABLE = "FAMILY_WORLD_MINECRAFT_DIR"
 
 
@@ -87,6 +97,12 @@ def launcher_files(game):
     return [game / name for name in names if (game / name).is_file()]
 
 
+def launcher_places():
+    if os.environ.get("WSL_DISTRO_NAME"):
+        return [windows_minecraft()]
+    return [Path.home() / ".minecraft", Path.home() / ".var/app/com.mojang.Minecraft/.minecraft"]
+
+
 def find_minecraft():
     if os.environ.get(GAME_VARIABLE):
         game = Path(os.environ[GAME_VARIABLE]).expanduser()
@@ -94,10 +110,7 @@ def find_minecraft():
             raise Problem(f"{GAME_VARIABLE} is set to {game}, but that isn't a folder.")
         return game
 
-    if os.environ.get("WSL_DISTRO_NAME"):
-        places = [windows_minecraft()]
-    else:
-        places = [Path.home() / ".minecraft", Path.home() / ".var/app/com.mojang.Minecraft/.minecraft"]
+    places = launcher_places()
     for game in places:
         if launcher_files(game):
             return game
@@ -146,7 +159,7 @@ def shared_version():
 
 def build_environment():
     # A JDK 25 unpacked in ~/.local/share/jdks works even when the system's Java is older.
-    jdks = sorted((Path.home() / ".local/share/jdks").glob("*25*/bin/javac"))
+    jdks = sorted(JDKS.glob("*25*/bin/javac"))
     if "JAVA_HOME" in os.environ or not jdks:
         return None
     return {**os.environ, "JAVA_HOME": str(jdks[-1].parent.parent)}
@@ -267,7 +280,7 @@ def install(game, source, yes):
         print("Your worlds and other mods are left alone. Close Minecraft and its launcher first.")
         if not yes and not input("Go ahead? (y/n) ").strip().lower().startswith("y"):
             print("Nothing was changed.")
-            return
+            return False
         if new:
             swap_jars(game / "mods", new, old)
         if version_data:
@@ -280,6 +293,95 @@ def install(game, source, yes):
         print('To play, pick "Family World" next to the Play button in the Minecraft Launcher.')
     else:
         print(f"In your launcher, set this instance to Minecraft {minecraft} with Fabric Loader {loader}.")
+    return True
+
+
+# --- Setting up a new computer ---
+
+def find_all_games():
+    """Every game folder on this computer: the official launcher's first, then Prism's instances."""
+    games = [game for game in launcher_places() if launcher_files(game)]
+    for data in (".local/share", ".var/app/org.prismlauncher.PrismLauncher/data"):
+        for config in sorted((Path.home() / data / "PrismLauncher/instances").glob("*/instance.cfg")):
+            games += [path for path in (config.parent / "minecraft", config.parent / ".minecraft") if path.is_dir()][:1]
+    return games
+
+
+def pick_game():
+    if os.environ.get(GAME_VARIABLE):
+        return find_minecraft()
+    games = find_all_games()
+    while not games:
+        print("\nMinecraft Java Edition isn't set up on this computer yet.\n"
+              "  1. If you don't have the Minecraft Launcher, get it from https://www.minecraft.net/download\n"
+              "  2. Open it, sign in, and press Play on Java Edition once.\n"
+              "  3. Close the game and the launcher.\n")
+        answer = input("Then press Enter to look again, or type the game folder's path (q to quit): ").strip()
+        if answer.lower() == "q":
+            raise Problem("Stopped. Run ./install again when Minecraft is set up.")
+        if answer:
+            game = Path(answer).expanduser().absolute()
+            if game.is_dir():
+                return game
+            print(f"{game} isn't a folder.")
+        games = find_all_games()
+    if len(games) == 1:
+        return games[0]
+    print("\nWhich Minecraft should get the mod?")
+    for number, game in enumerate(games, 1):
+        print(f"  {number}  {game}")
+    while True:
+        answer = input("Choose: ").strip()
+        if answer.isdecimal() and 1 <= int(answer) <= len(games):
+            return games[int(answer) - 1]
+        print("Type one of the numbers above, then press Enter.")
+
+
+def save_game_folder(game):
+    path = REPO / ".env"
+    lines = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
+    lines = [line for line in lines if not line.startswith(f"{GAME_VARIABLE}=")]
+    lines.append(f"{GAME_VARIABLE}={shlex.quote(str(game))}")
+    replace_file(path, ("\n".join(lines) + "\n").encode())
+
+
+def install_jdk():
+    machine = {"x86_64": "x64", "aarch64": "aarch64"}.get(platform.machine())
+    if not machine:
+        raise Problem(f"There is no automatic JDK setup for {platform.machine()}. Install JDK 25 yourself.")
+    try:
+        package = json.loads(download(JDK_URL + machine))[0]["binary"]["package"]
+    except (ValueError, LookupError):
+        raise Problem("Couldn't look up JDK 25. Run ./install again later.")
+    print("Downloading JDK 25...", flush=True)
+    data = download(package["link"])
+    check_sha256("JDK 25", data, package["checksum"])
+    JDKS.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=JDKS, prefix=".unpack-") as temp:
+        with tarfile.open(fileobj=io.BytesIO(data)) as archive:
+            archive.extractall(temp)
+        javac = next(Path(temp).glob("*/bin/javac"), None)
+        if not javac:
+            raise Problem("The JDK 25 download wasn't what this script expected.")
+        os.replace(javac.parent.parent, JDKS / "temurin-25")
+    print(f"JDK 25 is in {JDKS / 'temurin-25'}. Your system's own Java is unchanged.")
+
+
+def setup(yes):
+    if not REPO:
+        raise Problem("Setup needs the project folder. Clone the repository and run ./install from there.")
+    print("Setting up Family World on this computer.")
+    game = pick_game()
+    print(f"\nMinecraft folder: {game}")
+    save_game_folder(game)
+    if not install(game, shared_version(), yes):
+        print("Run ./update when you want to install the mod.")
+
+    if "JAVA_HOME" not in os.environ and not build_environment():
+        print("\nTo change the mod on this computer, you also need JDK 25. To just play, you don't.")
+        if input("Download JDK 25 into your home folder? (y/n) ").strip().lower().startswith("y"):
+            install_jdk()
+    print("\nThis computer is set up. From now on, run ./update in this folder to get new versions.")
 
 
 # --- Menu ---
@@ -322,10 +424,12 @@ def choose():
 
 def main():
     parser = argparse.ArgumentParser(description="Update the Family World mod in your Minecraft.")
-    parser.add_argument("action", nargs="?", choices=["latest", "build", "status"], help="skip the menu")
+    parser.add_argument("action", nargs="?", choices=["latest", "build", "status", "setup"], help="skip the menu")
     parser.add_argument("-y", "--yes", action="store_true", help="don't ask before changing files")
     args = parser.parse_args()
 
+    if args.action == "setup":
+        return setup(args.yes)
     game = find_minecraft()
     action = args.action
     if action in (None, "status"):
