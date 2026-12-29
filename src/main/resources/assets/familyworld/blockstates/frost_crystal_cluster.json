@@ -1,0 +1,30 @@
+{
+	"variants": {
+		"facing=up": {
+			"model": "familyworld:block/frost_crystal_cluster"
+		},
+		"facing=down": {
+			"model": "familyworld:block/frost_crystal_cluster",
+			"x": 180
+		},
+		"facing=north": {
+			"model": "familyworld:block/frost_crystal_cluster",
+			"x": 90
+		},
+		"facing=south": {
+			"model": "familyworld:block/frost_crystal_cluster",
+			"x": 90,
+			"y": 180
+		},
+		"facing=west": {
+			"model": "familyworld:block/frost_crystal_cluster",
+			"x": 90,
+			"y": 270
+		},
+		"facing=east": {
+			"model": "familyworld:block/frost_crystal_cluster",
+			"x": 90,
+			"y": 90
+		}
+	}
+}

@@ -8,11 +8,49 @@ Press **G** to charge up and transform, and G again to power down.
 
 Press **H** to design your own super mode: its name, hair style, hair size, hair, eye and aura colors, eye height, and lightning. If the eyes don't line up with your skin, use the eye height slider. Everyone starts with the same look, called Super Mode. Both keys can be changed in Options > Controls.
 
-Save keeps your look in `config/familyworld/profiles/` in your Minecraft folder, one file per Minecraft account. It follows you into every world, and other players with the mod see it. Looks don't change strength or speed.
+Save keeps your look in `config/familyworld/profiles/` in your Minecraft folder, one file per Minecraft account. It follows you into every world, and other players with the mod see it. Looks don't change strength or speed. Ranks do, and each rank also adds a little to how super mode looks.
+
+Super mode uses energy, and gets stronger as you level it up. See [Skills](#skills).
 
 The world's host can always transform. Everyone else needs `/supermode grant <player>` once per world from someone with cheats on, and `/supermode revoke <player>` takes it away.
 
-The damage, speed, jump and fall numbers are in `BOOSTS` in `src/main/java/familyworld/SuperMode.java`. The settings in a profile are in `PlayerProfile.java`, and the hair shapes are in `HairModel.java`.
+The settings in a profile are in `PlayerProfile.java`, and the hair shapes are in `HairModel.java`.
+
+## Skills
+
+Press **K** to see your skills. The more you do something, the better you get at it. Every skill has 5 ranks with 10 levels each. At level 10, bring a rare crystal and press **Rank up!** to start the next rank.
+
+| Skill | How it levels up | What it does |
+|---|---|---|
+| Super Mode | Being transformed while you move, dig or fight. Standing still doesn't count. | More damage, speed and jump, and hits hurt less. Higher levels use less energy. |
+| Wayfaring | Going to places you have never been. New biomes count the most. | After walking 100 blocks you move faster and get hungry slower, until you rest for 10 seconds. |
+
+| Crystal | Takes a skill to | Where it grows |
+|---|---|---|
+| Sun Crystal | Rank 2 | Deserts, savannas and badlands |
+| Frost Crystal | Rank 3 | Frozen peaks, jagged peaks and ice spikes |
+
+Crystals glow and sparkle, and only grow in land nobody has visited yet. In a world you already play in, travel past the parts you know.
+
+**Energy** is the bar above your food. Super mode drains it, and drops when it runs out. It refills by itself while you are in your normal form. You need to be past the mark on the bar to transform. Wayfaring and normal play never use energy.
+
+Ranks 4 and 5 can only be given by someone with cheats on:
+
+- `/skills rank <player> super_mode 4` sets a rank. Add a number from 1 to 10 at the end to set the level too.
+- `/skills show <player>` shows someone's skills.
+
+### Change the balance
+
+| What | Where |
+|---|---|
+| Super mode's strength and energy use at each rank | `POWERS` in `SuperModeSkill.java` |
+| How long each rank takes | The numbers in the constructors of `SuperModeSkill.java` and `Wayfaring.java` |
+| Wayfaring's bonuses and points | The top of `Wayfaring.java` |
+| How fast energy refills | `REFILL_PER_SECOND` in `Energy.java` |
+| How rare crystals are | `chance` in `src/main/resources/data/familyworld/worldgen/placed_feature/`, where a bigger number is rarer |
+| Where crystals grow | `RareFinds.java` |
+
+To add a skill, extend `Skill`, add it to `Skills.ALL`, and add its texts to `en_us.json`. The skills screen, saving, ranking up and commands then work for it.
 
 ## Build and run
 
@@ -20,7 +58,7 @@ You need JDK 25. `./install` can download it into `~/.local/share/jdks/temurin-2
 
 - `./gradlew build` makes the mod file in `build/libs/`.
 - `./gradlew runClient` starts Minecraft with the mod loaded.
-- `./gradlew runClientGameTest` runs the in-game test. Screenshots go to `build/run/clientGameTest/screenshots/`.
+- `./gradlew runClientGameTest` runs the in-game tests. Screenshots go to `build/run/clientGameTest/screenshots/`.
 
 ## Install or update
 

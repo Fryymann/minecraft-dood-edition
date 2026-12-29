@@ -11,7 +11,7 @@
 		"main": ["familyworld.FamilyWorld"],
 		"client": ["familyworld.client.FamilyWorldClient"]
 	},
-	"mixins": [{"config": "familyworld.client.mixins.json", "environment": "client"}],
+	"mixins": ["familyworld.mixins.json", {"config": "familyworld.client.mixins.json", "environment": "client"}],
 	"depends": {
 		"fabricloader": ">=0.20.1",
 		"minecraft": "~26.4.1",

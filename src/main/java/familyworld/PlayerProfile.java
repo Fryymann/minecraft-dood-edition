@@ -12,7 +12,7 @@ import net.minecraft.network.codec.StreamCodec;
 
 /**
  * One player's personal settings: what their super mode is called and how it looks.
- * It only changes looks. Strength and speed are the same for everyone, see {@link SuperMode}.
+ * It only changes looks. Strength and speed come from skill ranks, see {@link SuperModeSkill}.
  *
  * <p>To add a setting, add it here, to both codecs, and to {@code ProfileScreen}.
  */
