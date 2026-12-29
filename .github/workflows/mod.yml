@@ -1,0 +1,60 @@
+# Builds the mod and tests the updater on every change. When a change on main has a new
+# version number in gradle.properties, publishes it as the shared version everyone gets.
+name: Mod
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mod-${{ github.ref }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: gradle
+      - run: ./gradlew build
+      - run: python3 scripts/test_update_game.py
+        env:
+          FW_TEST_BUILD: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mod
+          path: |
+            build/libs/family-world-*.jar
+            !build/libs/*-sources.jar
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: mod
+          path: jar
+      - name: Publish if the version is new
+        run: |
+          version=$(sed -n 's/^version=//p' gradle.properties)
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "::notice::$version is already published. Raise version in gradle.properties to share this change."
+          else
+            gh release create "v$version" "jar/family-world-$version.jar" gradle.properties \
+              --target "$GITHUB_SHA" --title "Family World $version" --generate-notes --latest
+          fi
