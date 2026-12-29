@@ -3,10 +3,13 @@ package familyworld.client;
 import com.mojang.blaze3d.platform.InputConstants;
 
 import familyworld.FamilyWorld;
+import familyworld.HairStyle;
+import familyworld.PlayerProfile;
 import familyworld.TogglePayload;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityRenderLayerRegistrationCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
@@ -16,14 +19,22 @@ import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 
 public class FamilyWorldClient implements ClientModInitializer {
 	public static final RenderStateDataKey<Integer> FORM = RenderStateDataKey.create(() -> "familyworld saiyan form");
+	public static final RenderStateDataKey<PlayerProfile> PROFILE = RenderStateDataKey.create(() -> "familyworld profile");
+
+	private static final KeyMapping.Category KEYS = KeyMapping.Category.register(FamilyWorld.id("main"));
 
 	private static final KeyMapping TRANSFORM = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-			"key.familyworld.transform", InputConstants.Type.KEYBOARD, InputConstants.KEY_G,
-			KeyMapping.Category.register(FamilyWorld.id("main"))));
+			"key.familyworld.transform", InputConstants.Type.KEYBOARD, InputConstants.KEY_G, KEYS));
+	private static final KeyMapping EDIT_PROFILE = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+			"key.familyworld.profile", InputConstants.Type.KEYBOARD, InputConstants.KEY_H, KEYS));
 
 	@Override
 	public void onInitializeClient() {
-		ModelLayerRegistry.registerModelLayer(HairModel.LAYER, HairModel::createLayer);
+		for (HairStyle style : HairStyle.values()) {
+			ModelLayerRegistry.registerModelLayer(HairModel.layer(style), () -> HairModel.createLayer(style));
+		}
+		ModelLayerRegistry.registerModelLayer(EyesModel.WHITES, () -> EyesModel.createLayer(2));
+		ModelLayerRegistry.registerModelLayer(EyesModel.IRISES, () -> EyesModel.createLayer(1));
 		ModelLayerRegistry.registerModelLayer(AuraModel.LAYER, AuraModel::createLayer);
 
 		LivingEntityRenderLayerRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
@@ -38,6 +49,12 @@ public class FamilyWorldClient implements ClientModInitializer {
 					ClientPlayNetworking.send(TogglePayload.INSTANCE);
 				}
 			}
+			while (EDIT_PROFILE.consumeClick()) {
+				if (client.player != null) client.gui.setScreen(new ProfileScreen(client.player));
+			}
 		});
+
+		// The file on this computer follows the player into every world they join.
+		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> ProfileStore.load(client).ifPresent(ProfileStore::send));
 	}
 }

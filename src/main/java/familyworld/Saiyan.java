@@ -35,6 +35,8 @@ public final class Saiyan {
 	/** How long the power-up lasts before the transformation, in ticks (20 = one second). */
 	public static final int CHARGE_TICKS = 40;
 
+	private static final int ANNOUNCE_DISTANCE = 64;
+
 	/** Current form, visible to every player nearby. Resets on death and on leaving the world. */
 	public static final AttachmentType<Integer> FORM = AttachmentRegistry.create(FamilyWorld.id("saiyan_form"),
 			b -> b.syncWith(ByteBufCodecs.VAR_INT, AttachmentSyncPredicate.all()));
@@ -60,6 +62,9 @@ public final class Saiyan {
 	static void initialize() {
 		PayloadTypeRegistry.serverboundPlay().register(TogglePayload.TYPE, TogglePayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(TogglePayload.TYPE, (payload, context) -> toggle(context.player()));
+		PayloadTypeRegistry.serverboundPlay().register(ProfilePayload.TYPE, ProfilePayload.CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(ProfilePayload.TYPE,
+				(payload, context) -> context.player().setAttached(PlayerProfile.ATTACHMENT, payload.profile()));
 		ServerTickEvents.END_SERVER_TICK.register(server -> server.getPlayerList().getPlayers().forEach(Saiyan::tick));
 	}
 
@@ -102,6 +107,7 @@ public final class Saiyan {
 		}
 
 		ServerLevel level = player.level();
+		PlayerProfile profile = PlayerProfile.of(player);
 		if (form == CHARGING) {
 			int charge = player.getAttachedOrElse(CHARGE, 0) + 1;
 			player.setAttached(CHARGE, charge);
@@ -109,7 +115,7 @@ public final class Saiyan {
 			double radius = 2.0 * (1.0 - (double) charge / CHARGE_TICKS) + 0.5;
 			for (int i = 0; i < 4; i++) {
 				double angle = charge * 0.4 + i * Math.PI / 2;
-				level.sendParticles(new DustParticleOptions(0xFFD93B, 1.4F),
+				level.sendParticles(new DustParticleOptions(profile.auraColor(), 1.4F),
 						player.getX() + Math.cos(angle) * radius, player.getY() + 0.1 + charge * 0.045,
 						player.getZ() + Math.sin(angle) * radius, 2, 0.05, 0.1, 0.05, 0.0);
 			}
@@ -119,10 +125,25 @@ public final class Saiyan {
 				level.sendParticles(ParticleTypes.ELECTRIC_SPARK, player.getX(), player.getY() + 1, player.getZ(), 80, 0.6, 1.0, 0.6, 0.8);
 				level.sendParticles(ParticleTypes.EXPLOSION, player.getX(), player.getY() + 1, player.getZ(), 1, 0, 0, 0, 0);
 				sound(player, SoundEvents.LIGHTNING_BOLT_THUNDER, 0.7F, 1.6F);
+				announce(player, profile);
 			}
-		} else if (player.tickCount % 4 == 0) {
-			level.sendParticles(new DustParticleOptions(0xFFE66B, 0.9F),
-					player.getX(), player.getY() + 0.9, player.getZ(), 2, 0.4, 0.7, 0.4, 0.0);
+		} else {
+			if (player.tickCount % 4 == 0) {
+				level.sendParticles(new DustParticleOptions(profile.auraColor(), 0.9F),
+						player.getX(), player.getY() + 0.9, player.getZ(), 2, 0.4, 0.7, 0.4, 0.0);
+			}
+			if (profile.lightning() && player.tickCount % 5 == 0) {
+				level.sendParticles(ParticleTypes.ELECTRIC_SPARK, player.getX(), player.getY() + 1, player.getZ(), 5, 0.5, 0.7, 0.5, 0.3);
+			}
+		}
+	}
+
+	/** Shows the form's name above the hotbar of everyone close enough to see it. */
+	private static void announce(ServerPlayer player, PlayerProfile profile) {
+		Component message = Component.translatable("message.familyworld.transformed", player.getDisplayName(),
+				Component.literal(profile.formName()).withColor(profile.auraColor()));
+		for (ServerPlayer other : player.level().players()) {
+			if (other.distanceTo(player) <= ANNOUNCE_DISTANCE) other.sendOverlayMessage(message);
 		}
 	}
 
