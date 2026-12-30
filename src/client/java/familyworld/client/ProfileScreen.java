@@ -62,11 +62,16 @@ public class ProfileScreen extends MenuScreen {
 		addRenderableWidget(name);
 
 		y += ROW - 2;
+		NumberSlider size = new NumberSlider(right, y, half, PlayerProfile.MIN_HAIR_SIZE, PlayerProfile.MAX_HAIR_SIZE, profile.hairSize(),
+				value -> Component.translatable("screen.familyworld.hair_size", value), value -> profile = profile.withHairSize(value));
+		size.active = profile.hairStyle().hasSize();
 		addRenderableWidget(CycleButton.builder(HairStyle::label, profile.hairStyle()).withValues(HairStyle.values())
 				.create(panelX, y, half, 20, Component.translatable("screen.familyworld.hair_style"),
-						(button, value) -> profile = profile.withHairStyle(value)));
-		addRenderableWidget(new NumberSlider(right, y, half, PlayerProfile.MIN_HAIR_SIZE, PlayerProfile.MAX_HAIR_SIZE, profile.hairSize(),
-				value -> Component.translatable("screen.familyworld.hair_size", value), value -> profile = profile.withHairSize(value)));
+						(button, value) -> {
+							profile = profile.withHairStyle(value);
+							size.active = value.hasSize();
+						}));
+		addRenderableWidget(size);
 
 		y += ROW;
 		addColorRow(y, "hair_color", () -> profile.hairColor(), value -> profile = profile.withHairColor(value));

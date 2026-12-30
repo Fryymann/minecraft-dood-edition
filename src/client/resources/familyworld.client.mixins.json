@@ -2,6 +2,6 @@
 	"required": true,
 	"package": "familyworld.client.mixin",
 	"compatibilityLevel": "JAVA_25",
-	"client": ["AvatarRendererMixin"],
+	"client": ["AvatarRendererMixin", "SkinTextureDownloaderMixin"],
 	"injectors": {"defaultRequire": 1}
 }

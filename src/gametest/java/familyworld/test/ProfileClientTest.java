@@ -1,31 +1,39 @@
 package familyworld.test;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.util.List;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.NativeImage;
 
+import familyworld.FamilyWorld;
 import familyworld.HairStyle;
 import familyworld.PlayerProfile;
 import familyworld.SuperMode;
 import familyworld.client.ProfileScreen;
 import familyworld.client.ProfileStore;
 import familyworld.client.SkillsScreen;
+import familyworld.client.SkinHair;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.renderer.texture.SkinTextureDownloader;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.ClientAsset;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.player.PlayerModelType;
+import net.minecraft.world.entity.player.PlayerSkin;
 
 /** Designs a look with the real mouse and keyboard, then checks that it is saved, shown and carried between worlds. */
 public class ProfileClientTest implements FabricClientGameTest {
+	private static final String[] SKINS = {"alex", "steve", "noor", "kai", "efe", "makena"};
 	private static final PlayerProfile DESIGNED =
 			new PlayerProfile("Ultra Dood", HairStyle.FLAME, 100, 0x2F6BFF, 0xE8283C, 0, 0x12AB34, true);
 
@@ -33,12 +41,12 @@ public class ProfileClientTest implements FabricClientGameTest {
 	public void runTest(ClientGameTestContext context) {
 		try {
 			run(context);
-		} catch (IOException e) {
-			throw new UncheckedIOException(e);
+		} catch (IOException | ReflectiveOperationException e) {
+			throw new AssertionError(e);
 		}
 	}
 
-	private static void run(ClientGameTestContext context) throws IOException {
+	private static void run(ClientGameTestContext context) throws IOException, ReflectiveOperationException {
 		context.runOnClient(client -> Files.deleteIfExists(ProfileStore.file(client)));
 		TestWorldSave save;
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
@@ -101,7 +109,27 @@ public class ProfileClientTest implements FabricClientGameTest {
 			context.waitTicks(SuperMode.CHARGE_TICKS + 10);
 			context.takeScreenshot("profile-3-transformed");
 			context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
-			gallery(context, world);
+
+			// Colouring your own hair has no size to set.
+			openEditor(context);
+			for (String style : List.of("Flame", "Long", "Short", "Mohawk", "My own")) click(context, "Hair: " + style);
+			context.runOnClient(client -> {
+				for (var child : client.gui.screen().children()) {
+					if (child instanceof AbstractWidget widget && widget.getMessage().getString().startsWith("Hair size") && widget.active) {
+						throw new AssertionError("the hair size can still be changed");
+					}
+				}
+			});
+			click(context, "Hair color #FFDD40");
+			context.waitTicks(5);
+			context.takeScreenshot("profile-5-editor-dyed");
+			click(context, "Hair: My own, dyed");
+			click(context, "Cancel");
+
+			List<HairStyle> styles = List.of(HairStyle.values());
+			gallery(context, world, "wild", styles.subList(0, 6));
+			gallery(context, world, "calm", styles.subList(6, 12));
+			skinHair(context);
 		}
 
 		// The world remembers the look even if the file on the computer is gone.
@@ -139,32 +167,65 @@ public class ProfileClientTest implements FabricClientGameTest {
 		});
 	}
 
-	/** One mannequin per hair style, from the front and from behind. */
-	private static void gallery(ClientGameTestContext context, TestSingleplayerContext world) {
+	/** One mannequin for each of six hair styles, from the front and from behind. */
+	private static void gallery(ClientGameTestContext context, TestSingleplayerContext world, String name, List<HairStyle> styles) {
 		int[] colors = {0xFFDD40, 0xE8283C, 0xF4F4F4, 0x3CD848, 0xFF6FB5, 0x2F6BFF};
 		for (boolean back : List.of(false, true)) {
 			world.getServer().runOnServer(server -> {
 				ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
 				SuperMode.powerDown(player);
 				BlockPos floor = player.blockPosition();
-				for (HairStyle style : HairStyle.values()) {
-					int i = style.ordinal();
+				player.level().getEntities(EntityTypes.MANNEQUIN, mannequin -> true).forEach(Entity::discard);
+				for (HairStyle style : styles) {
+					int i = styles.indexOf(style);
 					var mannequin = EntityTypes.MANNEQUIN.create(player.level(), EntitySpawnReason.COMMAND);
-					mannequin.snapTo(floor.getX() + 0.5 + (i - 2.5) * 2.2, floor.getY(), floor.getZ() + (back ? -7 : 7), 180, 0);
+					mannequin.snapTo(floor.getX() + 0.5 + (i - 2.5) * 1.35, floor.getY(), floor.getZ() + (back ? -3 : 4), 180, 0);
 					mannequin.setYHeadRot(180);
 					mannequin.setAttached(SuperMode.FORM, SuperMode.SUPER);
 					mannequin.setAttached(PlayerProfile.ATTACHMENT, PlayerProfile.DEFAULT.withHairStyle(style)
-							.withHairColor(colors[i]).withAuraColor(colors[i]).withEyeColor(colors[(i + 3) % 6]));
+							.withHairColor(colors[i]).withAuraColor(0).withEyeColor(colors[(i + 3) % 6]));
 					player.level().addFreshEntity(mannequin);
+					server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "data merge entity " + mannequin.getUUID()
+							+ " {profile:{texture:\"entity/player/wide/" + SKINS[i] + "\"}}");
 				}
 			});
 			context.runOnClient(client -> {
 				client.player.setYRot(back ? 180 : 0);
-				client.player.setXRot(-5);
+				client.player.setXRot(5);
 			});
 			context.waitTicks(20);
-			context.takeScreenshot("profile-4-styles-" + (back ? "back" : "front"));
+			context.takeScreenshot("profile-4-" + name + "-" + (back ? "back" : "front"));
 		}
+	}
+
+	/** Finds the hair on a skin that comes from the internet, which reaches the game another way than the built-in ones. */
+	private static void skinHair(ClientGameTestContext context) throws ReflectiveOperationException {
+		var asset = new ClientAsset.DownloadedTexture(FamilyWorld.id("skins/test"), "test");
+		context.runOnClient(client -> {
+			NativeImage skin = new NativeImage(64, 64, true);
+			skin.fillRect(0, 0, 32, 16, 0xFF3A2412);
+			skin.fillRect(8, 11, 8, 5, 0xFFE0A880);
+			var downloader = new SkinTextureDownloader(java.net.Proxy.NO_PROXY, client.getTextureManager(), client);
+			var register = SkinTextureDownloader.class.getDeclaredMethod("registerTextureInManager", ClientAsset.Texture.class, NativeImage.class);
+			register.setAccessible(true);
+			register.invoke(downloader, asset, skin);
+			if (SkinHair.texture(PlayerSkin.insecure(asset, null, null, PlayerModelType.WIDE)) == null) {
+				throw new AssertionError("found no hair on a downloaded skin");
+			}
+
+			// A plain face from top to bottom has no hair to colour.
+			int[] bald = new int[64 * 48];
+			java.util.Arrays.fill(bald, 0xFFE0A880);
+			if (!SkinHair.find(bald).isEmpty()) throw new AssertionError("found hair on a bald skin");
+
+			// Long hair on the back counts, but a shirt in the same colour doesn't.
+			int[] shirt = bald.clone();
+			for (int i = 0; i < shirt.length; i++) if (i / 64 < 11 || i / 64 >= 20) shirt[i] = 0xFF3A2412;
+			if (SkinHair.find(shirt).get(34 + 21 * 64)) throw new AssertionError("dyed a shirt");
+			int[] longHair = shirt.clone();
+			for (int i = 24 * 64; i < longHair.length; i++) longHair[i] = 0xFF2050C0;
+			if (!SkinHair.find(longHair).get(34 + 21 * 64)) throw new AssertionError("missed long hair");
+		});
 	}
 
 	private static void openEditor(ClientGameTestContext context) {

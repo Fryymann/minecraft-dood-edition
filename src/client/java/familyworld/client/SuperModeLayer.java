@@ -11,6 +11,7 @@ import familyworld.PlayerProfile;
 import familyworld.SuperMode;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.EntityModelSet;
+import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
@@ -27,12 +28,15 @@ public class SuperModeLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
 	private static final Identifier HAIR = FamilyWorld.id("textures/entity/super_mode_hair.png");
 	private static final Identifier EYES = FamilyWorld.id("textures/entity/super_mode_eyes.png");
 	private static final Identifier AURA = FamilyWorld.id("textures/entity/super_mode_aura.png");
+	/** The player again, a hair's breadth larger, for drawing the texture from {@link SkinHair} over the skin. */
+	public static final ModelLayerLocation SKIN_HAIR = new ModelLayerLocation(FamilyWorld.id("super_mode_skin_hair"), "main");
 	private static final int EYE_WHITE = 0xF5FAFA;
 	/** Where the ground is, in blocks below the model's origin. */
 	private static final float FEET = 1.5F;
 	private static final int FULL_BRIGHT = 0xF000F0;
 
 	private final Map<HairStyle, HairModel> hair = new EnumMap<>(HairStyle.class);
+	private final PlayerModel skinHair;
 	private final EyesModel whites;
 	private final EyesModel irises;
 	private final AuraModel aura;
@@ -43,6 +47,7 @@ public class SuperModeLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
 		for (HairStyle style : HairStyle.values()) {
 			hair.put(style, new HairModel(models.bakeLayer(HairModel.layer(style)), style));
 		}
+		this.skinHair = new PlayerModel(models.bakeLayer(SKIN_HAIR), false);
 		this.whites = new EyesModel(models.bakeLayer(EyesModel.WHITES));
 		this.irises = new EyesModel(models.bakeLayer(EyesModel.IRISES));
 		this.aura = new AuraModel(models.bakeLayer(AuraModel.LAYER));
@@ -63,6 +68,8 @@ public class SuperModeLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
 		if (rank >= 4) draw(collector, shards, state, poseStack, RenderTypes.entityCutout(HAIR), profile.auraColor(), state.outlineColor);
 
 		if (form >= SuperMode.SUPER) {
+			Identifier ownHair = profile.hairStyle().dyesSkin() ? SkinHair.texture(state.skin) : null;
+			if (ownHair != null) draw(collector, skinHair, state, poseStack, RenderTypes.entityCutout(ownHair), profile.hairColor(), state.outlineColor);
 			poseStack.pushPose();
 			getParentModel().head.translateAndRotate(poseStack);
 			draw(collector, hair.get(profile.hairStyle()), state, poseStack, RenderTypes.entityCutout(HAIR), profile.hairColor(), state.outlineColor);
