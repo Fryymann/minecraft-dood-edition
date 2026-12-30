@@ -56,24 +56,36 @@ Ranks 4 and 5 can only be given by someone with cheats on:
 
 To add a skill, extend `Skill`, add it to `Skills.ALL`, and add its texts to `en_us.json`. The skills screen, saving, ranking up and commands then work for it.
 
-## The wagon (being tested)
+## The wagon and its camp (being tested)
 
-A large covered wagon with two oxen that rolls along the path you walk. This is only the movement: it has no storage or camp yet. Nobody gets it until the version number goes up.
+A large covered wagon with two oxen that rolls along the path you walk, and turns into a camp wherever you stop. There is only one in the world. Nobody gets it until the version number goes up.
 
-| Command (needs cheats) | What it does |
+| Do this to the wagon | What happens |
 |---|---|
-| `/wagon create` | Puts a wagon in front of you, and makes you its leader |
-| `/wagon weight <0-100>` | How full it is. A heavier wagon is slower, most of all uphill |
-| `/wagon remove` | Takes it away |
+| Right-click | Opens the storage everyone shares. The fuller it is, the slower the wagon rolls, most of all uphill |
+| Sneak and right-click on the road | Sets up camp |
+| Sneak and right-click in camp | Says you're ready to go. When a second player does it too within 30 seconds, the camp is packed up and the wagon follows the first one |
 
-Right-click it with an empty hand to park it, and again to lead it. It is picky about where it goes:
+**The camp** has a campfire, up to four bedrolls, and a barrel where each player finds their own 9 slots. It needs some flat, dry ground, and uneven ground may leave room for fewer bedrolls.
+
+- Monsters can't come within 16 blocks, and can't hurt you there. Outside camp and on the road, they can.
+- Nobody can break the camp's blocks. They disappear when you pack up.
+- Bedrolls and beds skip the night, but when you die you come back at the wagon, wherever it is. In a world without a wagon, beds work as usual.
+
+**On the road**, the wagon is picky about where it goes:
 
 - **Trees and other solid blocks** stop it. The ones to clear light up in orange. It rolls over anything one block high, and through leaves.
-- **Deep water** needs a raft: right-click the wagon with 16 logs and 4 string. A raft lasts for one crossing.
+- **Deep water** needs a raft: when the wagon stops at the shore, right-click it with 16 logs and 4 string. A raft lasts for one crossing.
 - **Walkways over water** don't count, unless they are a real bridge: 3 blocks wide, of planks, logs, slabs, stairs or bricks.
 - **Cliffs and ladders** stop it. It climbs up to 2 blocks at a time and drops up to 3. Come back to it and find another way.
 
-The numbers for all of this are at the top of `Wagon.java` and `Trail.java`.
+| Command (needs cheats) | What it does |
+|---|---|
+| `/wagon create` | Puts the wagon in front of you, and makes you its leader. If there already is one, it moves here with everything in it |
+| `/wagon solo true` | Lets one player pack up the camp alone, for testing. `false` turns it off again |
+| `/wagon remove` | Takes the wagon and its camp away. What was in it is kept for the next one |
+
+The numbers for all of this are at the top of `Wagon.java`, `Trail.java`, `Camp.java` and `WagonData.java`.
 
 ## Build and run
 

@@ -3,6 +3,7 @@ package familyworld.wagon;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -88,6 +89,8 @@ public class Wagon extends Entity {
 	/** A raft is carried along this many blocks after landing, so a swamp doesn't need one for every pond. */
 	private static final double RAFT_LASTS = 32;
 	private static final double WHEEL_RADIUS = 0.7;
+	/** How long a second player has to agree to break camp, in ticks. */
+	private static final int TIME_TO_AGREE = 30 * 20;
 
 	private static final EntityDataAccessor<Boolean> AFLOAT = SynchedEntityData.defineId(Wagon.class, EntityDataSerializers.BOOLEAN);
 	private static final EntityDataAccessor<Float> OXEN_YAW = SynchedEntityData.defineId(Wagon.class, EntityDataSerializers.FLOAT);
@@ -103,12 +106,15 @@ public class Wagon extends Entity {
 	private @Nullable UUID leader;
 	private Status status = Status.PARKED;
 	private double speed;
-	private int weight;
 	private int logs;
 	private int string;
 	/** How much further the raft in use can be carried. 0 when there is none. */
 	private double raftLeft;
 	private double sinceCreak;
+	/** The player who wants to break camp, and until when a second one can agree. */
+	private @Nullable UUID wantsToGo;
+	private long wantsToGoUntil;
+	private final Set<UUID> inCamp = new HashSet<>();
 
 	/** Client only: how far the wheels have turned, in radians. */
 	private float wheels;
@@ -127,7 +133,17 @@ public class Wagon extends Entity {
 	public void tick() {
 		super.tick();
 		if (level() instanceof ServerLevel level) {
-			follow(level);
+			WagonData data = WagonData.get(level.getServer());
+			if (data.wagon() == null) data.setWagon(getUUID());
+			if (!getUUID().equals(data.wagon())) {
+				// Another wagon was made while this one was far away. The storage went with that one.
+				discard();
+				return;
+			}
+			follow(level, data);
+			data.setPlace(new WagonData.Place(position(), getYRot()));
+			if (data.camped()) Camp.guard(level, position());
+			if (tickCount % 10 == 0) tellCampers(level, data);
 		} else {
 			Vec3 moved = position().subtract(xo, yo, zo);
 			oldWheels = wheels;
@@ -139,7 +155,7 @@ public class Wagon extends Entity {
 		}
 	}
 
-	private void follow(ServerLevel level) {
+	private void follow(ServerLevel level, WagonData data) {
 		if (onTrail == null) onTrail = position();
 		if (leader == null) {
 			status = Status.PARKED;
@@ -188,7 +204,7 @@ public class Wagon extends Entity {
 			if (status != Status.LEADER_AWAY) status = trail.broken() ? Status.NO_WAY : Status.NEAR_LEADER;
 		}
 
-		double wanted = Math.clamp(room * 0.15, 0, topSpeed());
+		double wanted = Math.clamp(room * 0.15, 0, topSpeed(data.load()));
 		speed = wanted < 0.005 ? 0 : speed + Math.clamp(wanted - speed, -0.03, 0.015);
 		if (speed > 0) {
 			if (room > 0.5) status = Status.ROLLING;
@@ -199,8 +215,7 @@ public class Wagon extends Entity {
 		if (player != null && tickCount % 40 == 0 && speed == 0) tellWhy(player);
 	}
 
-	private double topSpeed() {
-		double load = weight / 100.0;
+	private double topSpeed(double load) {
 		double flat = (isAfloat() ? RAFT_SPEED : SPEED) * (1 - WEIGHT_DRAG * load);
 		double climb = Math.max(0, Mth.sin(-getXRot() * Mth.DEG_TO_RAD));
 		return flat / (1 + climb * (CLIMB_DRAG + CLIMB_WEIGHT_DRAG * load));
@@ -355,6 +370,19 @@ public class Wagon extends Entity {
 		playSound(SoundEvents.ITEM_FRAME_PLACE, 1, 0.8F);
 	}
 
+	/** Tells players when they walk into the camp, and when they leave its safety. */
+	private void tellCampers(ServerLevel level, WagonData data) {
+		if (!data.camped()) {
+			inCamp.clear();
+			return;
+		}
+		for (ServerPlayer player : level.players()) {
+			boolean inside = Camp.protects(player);
+			boolean changed = inside ? inCamp.add(player.getUUID()) : inCamp.remove(player.getUUID());
+			if (changed) player.sendOverlayMessage(Component.translatable(inside ? "message.familyworld.camp.enter" : "message.familyworld.camp.leave"));
+		}
+	}
+
 	private void tellWhy(ServerPlayer player) {
 		if (distanceToSqr(player) > 48 * 48) return;
 		if (status == Status.OVER_WATER) player.sendOverlayMessage(Component.translatable("message.familyworld.wagon.over_water"));
@@ -368,28 +396,71 @@ public class Wagon extends Entity {
 				: Component.translatable("message.familyworld.wagon.needs_raft", logs, RAFT_LOGS, string, RAFT_STRING);
 	}
 
-	/** Logs and string go towards the next raft. An empty hand makes the wagon follow you, or parks it. */
+	/** Opens the storage. Sneaking sets up camp or packs it up, and at deep water logs and string go towards the raft. */
 	@Override
 	public InteractionResult interact(Player player, InteractionHand hand, Vec3 location) {
 		if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
-		ItemStack held = player.getItemInHand(hand);
-		boolean log = held.is(ItemTags.LOGS);
-		if (!log && !held.is(Items.STRING) && !held.isEmpty()) return InteractionResult.PASS;
 		if (!(player instanceof ServerPlayer server)) return InteractionResult.SUCCESS;
-
-		if (held.isEmpty()) {
-			boolean park = player.getUUID().equals(leader);
-			setLeader(park ? null : server);
-			server.sendOverlayMessage(Component.translatable(park ? "message.familyworld.wagon.parked" : "message.familyworld.wagon.following"));
-			return InteractionResult.SUCCESS;
+		ItemStack held = player.getItemInHand(hand);
+		if (player.isSecondaryUseActive()) {
+			WagonData data = WagonData.get(server.level().getServer());
+			if (data.camped()) breakCamp(server, data);
+			else makeCamp(server, data);
+		} else if (status == Status.NEEDS_RAFT && (held.is(ItemTags.LOGS) || held.is(Items.STRING))) {
+			addToRaft(server, held);
+		} else {
+			Camp.openShared(server);
 		}
+		return InteractionResult.SUCCESS;
+	}
+
+	private void addToRaft(ServerPlayer player, ItemStack held) {
+		boolean log = held.is(ItemTags.LOGS);
 		int used = Math.min(held.getCount(), log ? RAFT_LOGS - logs : RAFT_STRING - string);
 		if (log) logs += used;
 		else string += used;
 		held.consume(used, player);
 		if (used > 0) playSound(SoundEvents.ITEM_FRAME_PLACE, 0.7F, 1);
-		server.sendOverlayMessage(raftProgress());
-		return InteractionResult.SUCCESS;
+		player.sendOverlayMessage(raftProgress());
+	}
+
+	private void makeCamp(ServerPlayer player, WagonData data) {
+		data.setPlace(new WagonData.Place(position(), getYRot()));
+		if (!isAfloat() && Camp.setUp(player.level(), data)) {
+			setLeader(null);
+			// This message already says the camp is safe.
+			for (ServerPlayer other : player.level().players()) if (Camp.protects(other)) inCamp.add(other.getUUID());
+			tellAll(Component.translatable(data.solo() ? "message.familyworld.camp.set_up_solo" : "message.familyworld.camp.set_up", player.getDisplayName()));
+		} else if (player.getUUID().equals(leader)) {
+			player.sendOverlayMessage(Component.translatable("message.familyworld.camp.no_room"));
+		} else {
+			// Otherwise the wagon could be stuck here when its leader leaves the game.
+			setLeader(player);
+			player.sendOverlayMessage(Component.translatable("message.familyworld.camp.no_room_lead"));
+		}
+	}
+
+	/** One player asks and another agrees. The wagon then follows the one who asked. */
+	private void breakCamp(ServerPlayer player, WagonData data) {
+		ServerLevel level = player.level();
+		boolean asked = wantsToGo != null && level.getGameTime() < wantsToGoUntil;
+		ServerPlayer first = asked && level.getPlayerByUUID(wantsToGo) instanceof ServerPlayer found ? found : null;
+		if (!data.solo() && (first == null || first == player)) {
+			wantsToGo = player.getUUID();
+			wantsToGoUntil = level.getGameTime() + TIME_TO_AGREE;
+			tellAll(Component.translatable("message.familyworld.camp.ready", player.getDisplayName(), TIME_TO_AGREE / 20));
+			return;
+		}
+		ServerPlayer leads = data.solo() || first == null ? player : first;
+		wantsToGo = null;
+		Camp.packUp(level, data);
+		setLeader(leads);
+		playSound(SoundEvents.ITEM_FRAME_PLACE, 1, 0.8F);
+		tellAll(Component.translatable("message.familyworld.camp.packed_up", leads.getDisplayName()));
+	}
+
+	private void tellAll(Component message) {
+		if (level() instanceof ServerLevel level) level.getServer().getPlayerList().broadcastSystemMessage(message, false);
 	}
 
 	public void setLeader(@Nullable ServerPlayer player) {
@@ -401,10 +472,6 @@ public class Wagon extends Entity {
 
 	public Status status() {
 		return status;
-	}
-
-	public void setWeight(int percent) {
-		weight = percent;
 	}
 
 	public boolean isAfloat() {
@@ -451,6 +518,12 @@ public class Wagon extends Entity {
 		return !isRemoved();
 	}
 
+	/** The wagon and its camp stay in the overworld. */
+	@Override
+	public boolean canUsePortal(boolean ignorePassenger) {
+		return false;
+	}
+
 	/** Nothing breaks the wagon. {@code /wagon remove} takes it away. */
 	@Override
 	public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
@@ -467,7 +540,6 @@ public class Wagon extends Entity {
 		output.putDouble("raft_left", raftLeft);
 		output.putFloat("oxen_yaw", entityData.get(OXEN_YAW));
 		output.putFloat("oxen_pitch", entityData.get(OXEN_PITCH));
-		output.putInt("weight", weight);
 		output.putInt("logs", logs);
 		output.putInt("string", string);
 	}
@@ -481,7 +553,6 @@ public class Wagon extends Entity {
 		raftLeft = input.getDoubleOr("raft_left", 0);
 		entityData.set(OXEN_YAW, input.getFloatOr("oxen_yaw", getYRot()));
 		entityData.set(OXEN_PITCH, input.getFloatOr("oxen_pitch", 0));
-		weight = input.getIntOr("weight", 0);
 		logs = input.getIntOr("logs", 0);
 		string = input.getIntOr("string", 0);
 	}

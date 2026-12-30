@@ -120,7 +120,14 @@ public class WagonClientTest implements FabricClientGameTest {
 
 	private static void hillAndCliff(ClientGameTestContext context, TestSingleplayerContext world) {
 		for (int i = 0; i < 5; i++) run(world, "fill -6 " + (-60 + i) + " " + (125 + i * 2) + " 6 " + (-60 + i) + " 150 grass_block");
-		run(world, "wagon weight 100");
+		// A full load, put in the way a player does.
+		world.getServer().runOnServer(server -> {
+			ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+			// The leader stands 9 blocks ahead of the middle of the wagon, close enough to its storage.
+			find(server.overworld()).interact(player, InteractionHand.MAIN_HAND, Vec3.ZERO);
+			for (int slot = 0; slot < 54; slot++) player.containerMenu.getSlot(slot).set(new ItemStack(Items.COBBLESTONE, 64));
+			player.closeContainer();
+		});
 		walkTo(context, world, 144);
 		look(context, 180);
 		context.waitTicks(80);
