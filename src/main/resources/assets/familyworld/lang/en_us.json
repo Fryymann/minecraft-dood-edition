@@ -64,5 +64,17 @@
 	"item.familyworld.frost_crystal.where": "Grows on icy mountain peaks and ice spikes",
 	"item.familyworld.frost_crystal.use": "Takes a skill to rank 3",
 	"block.familyworld.sun_crystal_cluster": "Sun Crystal",
-	"block.familyworld.frost_crystal_cluster": "Frost Crystal"
+	"block.familyworld.frost_crystal_cluster": "Frost Crystal",
+	"entity.familyworld.wagon": "Wagon",
+	"message.familyworld.wagon.following": "The wagon follows you.",
+	"message.familyworld.wagon.parked": "The wagon is parked.",
+	"message.familyworld.wagon.no_way": "The wagon can't follow you that way. Come back to it and find an easier path.",
+	"message.familyworld.wagon.needs_raft": "The wagon needs a raft to cross: %s/%s logs, %s/%s string. Right-click the wagon to add them.",
+	"message.familyworld.wagon.over_water": "The oxen won't step on this. There is water underneath. They need a raft beside it.",
+	"message.familyworld.wagon.in_the_way": "Clear the way for the wagon! Blocks to break: %s",
+	"message.familyworld.wagon.raft_ready": "The raft is ready!",
+	"command.familyworld.wagon.created": "Here is your wagon. Start walking and it follows you.",
+	"command.familyworld.wagon.weight": "The wagon now carries %s%% of a full load.",
+	"command.familyworld.wagon.removed": "The wagon is gone.",
+	"command.familyworld.wagon.none": "There is no wagon nearby. Make one with /wagon create."
 }

@@ -3,6 +3,7 @@ package familyworld;
 import familyworld.skill.RareFinds;
 import familyworld.skill.SkillCommand;
 import familyworld.skill.Skills;
+import familyworld.wagon.Wagons;
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.resources.Identifier;
 
@@ -17,6 +18,7 @@ public class FamilyWorld implements ModInitializer {
 		SuperMode.initialize();
 		SuperModeCommand.initialize();
 		OldSaves.initialize();
+		Wagons.initialize();
 	}
 
 	public static Identifier id(String path) {
