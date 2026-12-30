@@ -56,6 +56,25 @@ Ranks 4 and 5 can only be given by someone with cheats on:
 
 To add a skill, extend `Skill`, add it to `Skills.ALL`, and add its texts to `en_us.json`. The skills screen, saving, ranking up and commands then work for it.
 
+## The wagon (being tested)
+
+A large covered wagon with two oxen that rolls along the path you walk. This is only the movement: it has no storage or camp yet. Nobody gets it until the version number goes up.
+
+| Command (needs cheats) | What it does |
+|---|---|
+| `/wagon create` | Puts a wagon in front of you, and makes you its leader |
+| `/wagon weight <0-100>` | How full it is. A heavier wagon is slower, most of all uphill |
+| `/wagon remove` | Takes it away |
+
+Right-click it with an empty hand to park it, and again to lead it. It is picky about where it goes:
+
+- **Trees and other solid blocks** stop it. The ones to clear light up in orange. It rolls over anything one block high, and through leaves.
+- **Deep water** needs a raft: right-click the wagon with 16 logs and 4 string. A raft lasts for one crossing.
+- **Walkways over water** don't count, unless they are a real bridge: 3 blocks wide, of planks, logs, slabs, stairs or bricks.
+- **Cliffs and ladders** stop it. It climbs up to 2 blocks at a time and drops up to 3. Come back to it and find another way.
+
+The numbers for all of this are at the top of `Wagon.java` and `Trail.java`.
+
 ## Build and run
 
 You need JDK 25. `./install` can download it into `~/.local/share/jdks/temurin-25`, and `./update` then builds with it. For the commands below, set `JAVA_HOME` to that folder.
@@ -90,7 +109,7 @@ Both work on Linux, and in WSL, where they update the Windows game. `./install` 
 
 **Keep it original.** Ideas can be inspired by shows, games, films and books, but the mod only contains our own generic versions of them. Don't use names, characters, logos, artwork, music or sounds that belong to someone else, in the game, the code, file names or release notes.
 
-`./update` also has an option to build your own changes and put them in your game. It only gets new code when you are on `main`, so work on another branch is left alone.
+`./update` also has an option to build your own changes and put them in your game. `./update try` puts them in a separate game instead, called **Family World Test** in the launcher, with its own worlds and settings. It only gets new code when you are on `main`, so work on another branch is left alone.
 
 To share a change with everyone:
 

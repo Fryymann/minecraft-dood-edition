@@ -70,7 +70,7 @@
 	"message.familyworld.wagon.parked": "The wagon is parked.",
 	"message.familyworld.wagon.no_way": "The wagon can't follow you that way. Come back to it and find an easier path.",
 	"message.familyworld.wagon.needs_raft": "The wagon needs a raft to cross: %s/%s logs, %s/%s string. Right-click the wagon to add them.",
-	"message.familyworld.wagon.over_water": "The oxen won't step on this. There is water underneath. They need a raft beside it.",
+	"message.familyworld.wagon.over_water": "The oxen won't step on this with water underneath. Take the raft, or build a real bridge 3 blocks wide.",
 	"message.familyworld.wagon.in_the_way": "Clear the way for the wagon! Blocks to break: %s",
 	"message.familyworld.wagon.raft_ready": "The raft is ready!",
 	"command.familyworld.wagon.created": "Here is your wagon. Start walking and it follows you.",

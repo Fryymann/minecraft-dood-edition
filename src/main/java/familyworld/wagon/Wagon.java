@@ -10,15 +10,10 @@ import java.util.UUID;
 
 import org.jspecify.annotations.Nullable;
 
-import familyworld.FamilyWorld;
-import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
-import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
-import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -27,6 +22,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -40,6 +36,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -49,7 +46,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 /**
  * A large covered wagon pulled by two oxen, which walks the path its leader walked. The oxen are part of the wagon.
  * It is picky: solid blocks such as tree trunks have to be cleared first, it waits at cliffs, it needs a raft for deep
- * water, and it won't cross anything built over water.
+ * water, and it won't cross a walkway over water unless that is a proper bridge.
  */
 public class Wagon extends Entity {
 	public static final int RAFT_LOGS = 16;
@@ -67,7 +64,7 @@ public class Wagon extends Entity {
 	private static final double FRONT = 6;
 	/** How far the oxen stop from their leader, and from anything they won't cross. */
 	private static final double LEADER_ROOM = 3;
-	private static final double EDGE_ROOM = 0.6;
+	private static final double EDGE_ROOM = 1.2;
 	/** Half the distance between the axles. The wagon's height and tilt come from the ground between them. */
 	private static final double HALF_LENGTH = 1.8;
 	/** From the middle of the wagon to where the shaft turns, and to the middle of the oxen. */
@@ -78,10 +75,16 @@ public class Wagon extends Entity {
 	/** The space that has to be free: this far to each side, and between these heights above the ground. */
 	private static final double HALF_WIDTH = 1.4;
 	private static final double CLEAR_FROM = 1.15;
+	/** Natural ground may be this much higher beside the trail, or every hillside would need digging. */
+	private static final double CLEAR_FROM_GROUND = 2.15;
 	private static final double CLEAR_TO = 3.4;
+	/** Open water this close on both sides makes a strip of land a walkway. */
+	private static final int WALKWAY_WIDTH = 4;
 	/** How far past the oxen blocks in the way light up, so players can clear ahead. */
 	private static final double LOOK_AHEAD = 10;
-	private static final int MOST_LIT = 64;
+	/** Someone this close to a block in the way is there to break it. */
+	private static final double CLEARING_DISTANCE = 8;
+	static final int MOST_LIT = 64;
 	/** A raft is carried along this many blocks after landing, so a swamp doesn't need one for every pond. */
 	private static final double RAFT_LASTS = 32;
 	private static final double WHEEL_RADIUS = 0.7;
@@ -89,9 +92,6 @@ public class Wagon extends Entity {
 	private static final EntityDataAccessor<Boolean> AFLOAT = SynchedEntityData.defineId(Wagon.class, EntityDataSerializers.BOOLEAN);
 	private static final EntityDataAccessor<Float> OXEN_YAW = SynchedEntityData.defineId(Wagon.class, EntityDataSerializers.FLOAT);
 	private static final EntityDataAccessor<Float> OXEN_PITCH = SynchedEntityData.defineId(Wagon.class, EntityDataSerializers.FLOAT);
-	/** The blocks players have to clear, nearest first. They light up for everyone. */
-	private static final AttachmentType<List<BlockPos>> IN_THE_WAY = AttachmentRegistry.create(FamilyWorld.id("wagon_in_the_way"),
-			b -> b.syncWith(BlockPos.STREAM_CODEC.apply(ByteBufCodecs.list(MOST_LIT)), AttachmentSyncPredicate.all()));
 
 	public enum Status { PARKED, ROLLING, NEAR_LEADER, NO_WAY, IN_THE_WAY, NEEDS_RAFT, OVER_WATER, LEADER_AWAY }
 
@@ -148,7 +148,10 @@ public class Wagon extends Entity {
 			return;
 		}
 		ServerPlayer player = level.getPlayerByUUID(leader) instanceof ServerPlayer found && found.isAlive() && !found.isSpectator() ? found : null;
-		if (player != null) trail.follow(onTrail, player);
+		List<BlockPos> lit = inTheWay();
+		boolean clearing = player != null && status == Status.IN_THE_WAY && !lit.isEmpty()
+				&& player.distanceToSqr(Vec3.atCenterOf(lit.getFirst())) < CLEARING_DISTANCE * CLEARING_DISTANCE;
+		if (player != null) trail.follow(onTrail, player, clearing);
 
 		// Where the middle of the wagon has to stop: behind the leader, or short of the first thing the oxen won't cross.
 		status = trail.broken() ? Status.NO_WAY : player == null ? Status.LEADER_AWAY : Status.NEAR_LEADER;
@@ -168,10 +171,10 @@ public class Wagon extends Entity {
 				findBlocks(level, to, way, blocks);
 				if (blocks.size() > before) stop = Status.IN_THE_WAY;
 			}
-			if (step.kind() == Trail.Kind.OVER_WATER) stop = Status.OVER_WATER;
+			if (step.kind() == Trail.Kind.OVER_WATER && isWalkway(level, to, way) && !properBridge(level, to, way)) stop = Status.OVER_WATER;
 			if (step.kind() == Trail.Kind.DEEP_WATER) {
 				if (!raft) stop = Status.NEEDS_RAFT;
-				else if (raftLeft <= 0 && length <= FRONT + 1) buildRaft();
+				else if (raftLeft <= 0 && length <= FRONT + EDGE_ROOM + 1) buildRaft();
 			}
 			if (stop != null && length - FRONT - EDGE_ROOM < room) {
 				room = length - FRONT - EDGE_ROOM;
@@ -203,6 +206,35 @@ public class Wagon extends Entity {
 		return flat / (1 + climb * (CLIMB_DRAG + CLIMB_WEIGHT_DRAG * load));
 	}
 
+	/** Open water on both sides. Without this the oxen would also refuse natural ground above an underground lake. */
+	private static boolean isWalkway(ServerLevel level, Vec3 at, Vec3 way) {
+		Vec3 side = new Vec3(-way.z, 0, way.x).normalize();
+		return openWater(level, at, side) && openWater(level, at, side.scale(-1));
+	}
+
+	private static boolean openWater(ServerLevel level, Vec3 at, Vec3 side) {
+		for (int i = 1; i <= WALKWAY_WIDTH; i++) {
+			BlockPos.MutableBlockPos pos = BlockPos.containing(at.add(side.scale(i))).mutable();
+			for (int down = 0; down < 16 && level.getBlockState(pos).isAir(); down++) pos.move(Direction.DOWN);
+			if (level.getFluidState(pos).is(FluidTags.WATER) && level.getFluidState(pos.below()).is(FluidTags.WATER)) return true;
+		}
+		return false;
+	}
+
+	/** Three blocks wide and made of something crafted. Loose dirt or a single row of planks won't do. */
+	private static boolean properBridge(ServerLevel level, Vec3 at, Vec3 way) {
+		Vec3 side = new Vec3(-way.z, 0, way.x).normalize();
+		for (int i = -1; i <= 1; i++) {
+			BlockPos pos = BlockPos.containing(at.add(side.scale(i)).subtract(0, 0.1, 0));
+			BlockState state = level.getBlockState(pos);
+			boolean crafted = state.is(BlockTags.PLANKS) || state.is(BlockTags.SLABS) || state.is(BlockTags.STAIRS) || state.is(BlockTags.LOGS)
+					|| state.is(BlockTags.STONE_BRICKS) || state.is(Blocks.BRICKS);
+			boolean bank = !state.getCollisionShape(level, pos).isEmpty() && !Trail.overWater(level, pos);
+			if (!crafted && !bank) return false;
+		}
+		return true;
+	}
+
 	/** Finds what stands in a slice across the trail. Leaves and plants don't matter, and the wheels climb over anything one block high. */
 	private static void findBlocks(ServerLevel level, Vec3 at, Vec3 way, Set<BlockPos> found) {
 		double length = way.horizontalDistance();
@@ -215,18 +247,19 @@ public class Wagon extends Entity {
 				BlockState state = level.getBlockState(pos);
 				if (state.isAir() || state.is(BlockTags.LEAVES)) continue;
 				VoxelShape shape = state.getCollisionShape(level, pos);
-				if (shape.isEmpty() || y + shape.max(Direction.Axis.Y) <= at.y + CLEAR_FROM || y + shape.min(Direction.Axis.Y) >= at.y + CLEAR_TO) continue;
+				boolean ground = state.is(BlockTags.SUBSTRATE_OVERWORLD) || state.is(BlockTags.SAND) || state.is(BlockTags.BASE_STONE_OVERWORLD) || state.is(Blocks.GRAVEL) || state.is(Blocks.SANDSTONE);
+				if (shape.isEmpty() || y + shape.max(Direction.Axis.Y) <= at.y + (ground ? CLEAR_FROM_GROUND : CLEAR_FROM) || y + shape.min(Direction.Axis.Y) >= at.y + CLEAR_TO) continue;
 				found.add(pos);
 			}
 		}
 	}
 
 	private void light(List<BlockPos> blocks) {
-		if (!blocks.equals(inTheWay())) setAttached(IN_THE_WAY, blocks);
+		if (!blocks.equals(inTheWay())) setAttached(Wagons.IN_THE_WAY, blocks);
 	}
 
 	public List<BlockPos> inTheWay() {
-		return getAttachedOrElse(IN_THE_WAY, List.of());
+		return getAttachedOrElse(Wagons.IN_THE_WAY, List.of());
 	}
 
 	private void roll(double distance) {
@@ -278,7 +311,7 @@ public class Wagon extends Entity {
 		sinceCreak += distance;
 		if (sinceCreak > 2) {
 			sinceCreak = 0;
-			playSound(deep ? SoundEvents.BOAT_PADDLE_WATER : SoundEvents.WOOD_STEP, 0.4F, 0.6F + random.nextFloat() * 0.1F);
+			playSound(deep ? SoundEvents.BOAT_PADDLE_WATER : SoundEvents.HORSE_STEP_WOOD, 0.4F, 0.6F + random.nextFloat() * 0.1F);
 		}
 	}
 
@@ -319,7 +352,7 @@ public class Wagon extends Entity {
 		logs = 0;
 		string = 0;
 		raftLeft = RAFT_LASTS;
-		playSound(SoundEvents.WOOD_PLACE, 1, 0.8F);
+		playSound(SoundEvents.ITEM_FRAME_PLACE, 1, 0.8F);
 	}
 
 	private void tellWhy(ServerPlayer player) {
@@ -354,7 +387,7 @@ public class Wagon extends Entity {
 		if (log) logs += used;
 		else string += used;
 		held.consume(used, player);
-		if (used > 0) playSound(SoundEvents.WOOD_PLACE, 0.7F, 1);
+		if (used > 0) playSound(SoundEvents.ITEM_FRAME_PLACE, 0.7F, 1);
 		server.sendOverlayMessage(raftProgress());
 		return InteractionResult.SUCCESS;
 	}

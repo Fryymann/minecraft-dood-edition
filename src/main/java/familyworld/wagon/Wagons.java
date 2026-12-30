@@ -6,15 +6,20 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 
 import familyworld.FamilyWorld;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
@@ -27,6 +32,13 @@ public final class Wagons {
 	public static final EntityType<Wagon> WAGON = Registry.register(BuiltInRegistries.ENTITY_TYPE, KEY,
 			EntityType.Builder.<Wagon>of(Wagon::new, MobCategory.MISC).sized(3, 3.4F).fireImmune().noLootTable()
 					.clientTrackingRange(10).updateInterval(1).build(KEY));
+
+	/**
+	 * The blocks players have to clear, nearest first. They light up for everyone.
+	 * Registered here and not in Wagon, which loads too late for the game to agree on it with players who join.
+	 */
+	static final AttachmentType<List<BlockPos>> IN_THE_WAY = AttachmentRegistry.create(FamilyWorld.id("wagon_in_the_way"),
+			b -> b.syncWith(BlockPos.STREAM_CODEC.apply(ByteBufCodecs.list(Wagon.MOST_LIT)), AttachmentSyncPredicate.all()));
 
 	private Wagons() { }
 

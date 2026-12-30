@@ -38,6 +38,7 @@ final class Trail {
 	/** How close the leader has to come to lead again: to the middle of the wagon, or to the trail ahead of it. */
 	private static final double REJOIN_WAGON = 9;
 	private static final double REJOIN_TRAIL = 4;
+	private static final double PASS_WAGON = 3.5;
 	/** A walkway this thin with water below it doesn't hold the wagon. */
 	private static final int THIN = 3;
 	private static final int LOOK_FOR_WATER = 16;
@@ -48,7 +49,7 @@ final class Trail {
 
 	enum Kind {
 		LAND, DEEP_WATER,
-		/** Something built over deep water, which the oxen refuse to step on. */
+		/** Thin ground with deep water under it. The oxen only step on it if it is a proper bridge. */
 		OVER_WATER
 	}
 
@@ -77,8 +78,11 @@ final class Trail {
 		return broken;
 	}
 
-	/** Called every tick with where the wagon is and who it follows. */
-	void follow(Vec3 wagon, Entity leader) {
+	/**
+	 * Called every tick with where the wagon is and who it follows.
+	 * While the leader is clearing blocks, the trail past those blocks is kept, so they stay lit up.
+	 */
+	void follow(Vec3 wagon, Entity leader, boolean clearing) {
 		Step here = ground(leader.level(), leader.position());
 		if (broken) {
 			if (here != null) rejoin(leader.level(), wagon, here);
@@ -101,7 +105,16 @@ final class Trail {
 			broken = true;
 			return;
 		}
-		cutLoop(here);
+		if (!clearing && steps.size() > 5) {
+			// Walking back past the wagon starts a new way from there.
+			if (near(wagon, here.pos, PASS_WAGON, 1.5)) {
+				List<Step> old = List.copyOf(steps);
+				steps.clear();
+				if (connect(leader.level(), wagon, here)) return;
+				steps.addAll(old);
+			}
+			cutLoop(here);
+		}
 		steps.add(here);
 	}
 
@@ -197,8 +210,8 @@ final class Trail {
 		return new Step(new Vec3(x, top, z), Kind.DEEP_WATER);
 	}
 
-	/** Whether this is a thin walkway or bridge with deep water under it. Natural ice is fine, or frozen rivers would have no way across. */
-	private static boolean overWater(Level level, BlockPos top) {
+	/** Whether this block is thin ground with deep water under it. Natural ice is fine, or frozen rivers would have no way across. */
+	static boolean overWater(Level level, BlockPos top) {
 		if (level.getBlockState(top).is(BlockTags.ICE)) return false;
 		BlockPos.MutableBlockPos pos = top.mutable();
 		int solid = 0;

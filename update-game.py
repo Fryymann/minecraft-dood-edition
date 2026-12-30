@@ -31,6 +31,8 @@ FABRIC_API = "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api"
 MOD_JAR = re.compile(r"family-world-(.+)\.jar")
 API_JAR = re.compile(r"fabric-api-\d.*\.jar")
 PROFILE = "family-world"
+# A second game with its own worlds and mods, for trying changes nobody else has yet.
+TEST_PROFILE = "family-world-test"
 
 REPO = Path(__file__).resolve().parent
 if not (REPO / "gradlew").is_file():
@@ -220,19 +222,37 @@ def read_launcher(path):
         raise Problem(f"Couldn't read {path}. Open the Minecraft Launcher once and close it, then try again.")
 
 
-def set_launcher_profile(path, version_id):
+def launcher_path(folder):
+    """A folder the way the launcher writes it, which is a Windows path in WSL."""
+    if not os.environ.get("WSL_DISTRO_NAME"):
+        return str(folder)
+    try:
+        return subprocess.run(["wslpath", "-w", str(folder)], check=True, capture_output=True, encoding="utf-8").stdout.strip()
+    except (OSError, subprocess.CalledProcessError) as error:
+        raise Problem(f"Couldn't get the Windows path of {folder} ({error}).")
+
+
+def set_launcher_profile(path, version_id, key, name, folder):
     data = read_launcher(path)
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
-    profile = data["profiles"].setdefault(PROFILE, {
-        "name": "Family World", "type": "custom", "icon": "Grass", "created": now, "lastUsed": now,
+    profile = data["profiles"].setdefault(key, {
+        "name": name, "type": "custom", "icon": "Grass", "created": now, "lastUsed": now,
     })
     profile["lastVersionId"] = version_id
+    if folder:
+        profile["gameDir"] = folder
     shutil.copyfile(path, f"{path}.family-world-backup")
     replace_file(path, json.dumps(data, indent=2, ensure_ascii=False).encode())
 
 
-def install(game, source, yes):
+def install(game, source, yes, test=False):
+    """Puts the mod in the game, or with test in a second game next to it that has its own worlds and mods."""
     mod_name, mod, properties = source
+    key, name = (TEST_PROFILE, "Family World Test") if test else (PROFILE, "Family World")
+    if test and not launcher_files(game):
+        raise Problem("The separate test game needs the official Minecraft Launcher. In another launcher, copy your instance and set\n"
+                      f"{GAME_VARIABLE} to the copy, then use the build option.")
+    mods = (game / TEST_PROFILE if test else game) / "mods"
     try:
         minecraft, loader, api = (properties[key] for key in ("minecraft_version", "loader_version", "fabric_api_version"))
     except KeyError as missing:
@@ -245,15 +265,15 @@ def install(game, source, yes):
     version_file = game / "versions" / version_id / f"{version_id}.json"
     launchers = launcher_files(game)
     outdated = [path for path in launchers
-                if read_launcher(path)["profiles"].get(PROFILE, {}).get("lastVersionId") != version_id]
+                if read_launcher(path)["profiles"].get(key, {}).get("lastVersionId") != version_id]
     version_data = None
     if launchers and not version_file.is_file():
         version_data = download(f"{FABRIC_META}/{minecraft}/{loader}/profile/json")
     if version_data or outdated:
-        changes.append(f'Set up Fabric Loader {loader} for Minecraft {minecraft}, as "Family World" in the launcher')
+        changes.append(f'Set up Fabric Loader {loader} for Minecraft {minecraft}, as "{name}" in the launcher')
 
     api_name = f"fabric-api-{api}.jar"
-    installed = find_jars(game, API_JAR)
+    installed = find_jars(mods.parent, API_JAR)
     if [path.name for path in installed] != [api_name]:
         print(f"Downloading Fabric API {api}...")
         url = f"{FABRIC_API}/{api}/{api_name}"
@@ -262,7 +282,7 @@ def install(game, source, yes):
         new[api_name] = data
         old += installed
 
-    installed = find_jars(game, MOD_JAR)
+    installed = find_jars(mods.parent, MOD_JAR)
     if [path.name for path in installed] != [mod_name] or sha256(installed[0].read_bytes()) != sha256(mod):
         new[mod_name] = mod
         old += installed
@@ -282,15 +302,16 @@ def install(game, source, yes):
             print("Nothing was changed.")
             return False
         if new:
-            swap_jars(game / "mods", new, old)
+            mods.parent.mkdir(exist_ok=True)
+            swap_jars(mods, new, old)
         if version_data:
             replace_file(version_file, version_data)
         for path in outdated:
-            set_launcher_profile(path, version_id)
+            set_launcher_profile(path, version_id, key, name, launcher_path(mods.parent) if test else None)
         print("\nDone.")
 
     if launchers:
-        print('To play, pick "Family World" next to the Play button in the Minecraft Launcher.')
+        print(f'To play, pick "{name}" next to the Play button in the Minecraft Launcher.')
     else:
         print(f"In your launcher, set this instance to Minecraft {minecraft} with Fabric Loader {loader}.")
     return True
@@ -413,7 +434,9 @@ def choose():
     print("  1  Get the shared version (what everyone should play on)")
     if REPO:
         options["2"] = "build"
+        options["3"] = "try"
         print("  2  Build and install my own changes (for testing)")
+        print("  3  Try my own changes in a separate test game, with its own worlds")
     print("  q  Quit\n")
     while True:
         answer = input("Choose: ").strip().lower()
@@ -424,7 +447,7 @@ def choose():
 
 def main():
     parser = argparse.ArgumentParser(description="Update the Family World mod in your Minecraft.")
-    parser.add_argument("action", nargs="?", choices=["latest", "build", "status", "setup"], help="skip the menu")
+    parser.add_argument("action", nargs="?", choices=["latest", "build", "try", "status", "setup"], help="skip the menu")
     parser.add_argument("-y", "--yes", action="store_true", help="don't ask before changing files")
     args = parser.parse_args()
 
@@ -439,6 +462,8 @@ def main():
         install(game, shared_version(), args.yes)
     elif action == "build":
         install(game, own_build(), args.yes)
+    elif action == "try":
+        install(game, own_build(), args.yes, test=True)
 
 
 if __name__ == "__main__":

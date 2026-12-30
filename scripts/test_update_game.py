@@ -285,6 +285,20 @@ class UpdateGameTest(unittest.TestCase):
         self.assertEqual(self.names(), [FABRIC_API, f"family-world-{PROPERTIES['version']}.jar"])
         self.assertGreater((self.mods / f"family-world-{PROPERTIES['version']}.jar").stat().st_size, 1000)
 
+        # The test game gets the build without touching the real one.
+        for path in self.mods.iterdir():
+            path.write_bytes(b"real game")
+        code, out = self.run_script("try", "-y", GRADLE_USER_HOME=gradle_home, **java)
+        self.assertEqual(code, 0, out)
+        self.assertTrue(all(path.read_bytes() == b"real game" for path in self.mods.iterdir()))
+        test_game = self.game / "family-world-test"
+        self.assertGreater((test_game / "mods" / f"family-world-{PROPERTIES['version']}.jar").stat().st_size, 1000)
+        self.assertTrue((test_game / "mods" / FABRIC_API).exists())
+        profiles = json.loads((self.game / "launcher_profiles.json").read_text(encoding="utf-8"))["profiles"]
+        self.assertEqual(profiles["family-world-test"]["gameDir"], str(test_game))
+        self.assertNotIn("gameDir", profiles["family-world"])
+        self.assertIn("Nothing to do", self.run_script("try", "-y", GRADLE_USER_HOME=gradle_home, **java)[1])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -16,6 +16,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityRenderLayerRegist
 import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.core.registries.BuiltInClientRegistries;
 import net.minecraft.client.model.geom.builders.CubeDeformation;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.player.PlayerModel;
@@ -48,7 +49,7 @@ public class FamilyWorldClient implements ClientModInitializer {
 		ModelLayerRegistry.registerModelLayer(AuraModel.LAYER, AuraModel::createLayer);
 		ModelLayerRegistry.registerModelLayer(ShardsModel.LAYER, ShardsModel::createLayer);
 		ModelLayerRegistry.registerModelLayer(WagonModel.LAYER, WagonModel::createLayer);
-		EntityRenderers.register(Wagons.WAGON, WagonRenderer::new);
+		EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, Wagons.WAGON, WagonRenderer::new);
 		EnergyBar.register();
 
 		LivingEntityRenderLayerRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
