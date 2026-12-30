@@ -10,7 +10,7 @@ To add a tab, extend `MenuScreen` and add it to the list in `MenuScreen.open`. G
 
 Press **G** to charge up and transform, and G again to power down.
 
-Press **K** and pick the **My Look** tab to design your own super mode: its name, hair style, hair size, hair, eye and aura colors, eye height, and lightning. If the eyes don't line up with your skin, use the eye height slider. Everyone starts with the same look, called Super Mode.
+Press **K** and pick the **My Look** tab to design your own super mode: its name, hair style, hair size, hair, eye and aura colors, eye height, and lightning. Hair can be wild (Spiky, Flame, Long, Short, Mohawk) or calm (Crew cut, Side part, Swept back, Curtains, Ponytail). **My own, dyed** keeps the hair on your skin and only changes its color, and **My own** leaves it alone. If the eyes don't line up with your skin, use the eye height slider. Everyone starts with the same look, called Super Mode.
 
 Save keeps your look in `config/familyworld/profiles/` in your Minecraft folder, one file per Minecraft account. It follows you into every world, and other players with the mod see it. Looks don't change strength or speed. Ranks do, and each rank also adds a little to how super mode looks.
 
@@ -18,7 +18,7 @@ Super mode uses energy, and gets stronger as you level it up. See [Skills](#skil
 
 The world's host can always transform. Everyone else needs `/supermode grant <player>` once per world from someone with cheats on, and `/supermode revoke <player>` takes it away.
 
-The settings in a profile are in `PlayerProfile.java`, and the hair shapes are in `HairModel.java`.
+The settings in a profile are in `PlayerProfile.java`, and the hair shapes are in `HairModel.java`. `SkinHair.java` finds the hair on a skin by its color.
 
 ## Skills
 

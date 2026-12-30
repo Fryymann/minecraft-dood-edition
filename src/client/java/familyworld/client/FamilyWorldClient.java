@@ -15,6 +15,9 @@ import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityRenderLayerRegist
 import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.model.geom.builders.CubeDeformation;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 
 public class FamilyWorldClient implements ClientModInitializer {
@@ -36,6 +39,8 @@ public class FamilyWorldClient implements ClientModInitializer {
 		for (HairStyle style : HairStyle.values()) {
 			ModelLayerRegistry.registerModelLayer(HairModel.layer(style), () -> HairModel.createLayer(style));
 		}
+		ModelLayerRegistry.registerModelLayer(SuperModeLayer.SKIN_HAIR,
+				() -> LayerDefinition.create(PlayerModel.createMesh(new CubeDeformation(0.02F), false), 64, 64));
 		ModelLayerRegistry.registerModelLayer(EyesModel.WHITES, () -> EyesModel.createLayer(2));
 		ModelLayerRegistry.registerModelLayer(EyesModel.IRISES, () -> EyesModel.createLayer(1));
 		ModelLayerRegistry.registerModelLayer(AuraModel.LAYER, AuraModel::createLayer);
