@@ -123,9 +123,7 @@ public class HairModel extends EntityModel<AvatarRenderState> {
 					new Spike("fin4", 0, -7, 3, 3.4F, 3.0F, -42, 0, -4, 0),
 					new Spike("fin5", 0, -5, 3.8F, 3.2F, 2.5F, -74, 0, -4, 0),
 					new Spike("fin6", 0, -2.8F, 3.8F, 2.8F, 1.9F, -100, 0, -4, 0));
-			// The tail. The hair on the head is in locks().
-			case PONYTAIL -> List.of(new Spike("tail", 0, -6.4F, 5, 3.8F, 3.1F, -122, 0, -17, 0));
-			case NONE, DYED, CREW_CUT, SIDE_PART, SWEPT_BACK, CURTAINS -> List.of();
+			case NONE, DYED, CREW_CUT, SIDE_PART, SWEPT_BACK, CURTAINS, PONYTAIL -> List.of();
 		};
 	}
 
@@ -162,6 +160,11 @@ public class HairModel extends EntityModel<AvatarRenderState> {
 					new Lock("hang_left", 4.2F, -8.1F, -4.2F, -0.8F, 0, -0.8F, 1.6F, 7.2F, 2.8F, 0, -2),
 					new Lock("hang_right", -4.2F, -8.1F, -4.2F, -0.8F, 0, -0.8F, 1.6F, 7.2F, 2.8F, 0, 2),
 					new Lock("back", 0, -7, 3.6F, -4.7F, 0, -1.6F, 9.4F, 7.2F, 2.8F, 2, 0));
+			// A slim tail that hangs straight down. Its parts share a pivot, so they stay together at every size.
+			case PONYTAIL -> List.of(
+					new Lock("tail_top", 0, -7, 5.4F, -1.2F, -0.8F, -0.6F, 2.4F, 1.5F, 1.9F, 7, 0),
+					new Lock("tail", 0, -7, 5.4F, -1.4F, 0.6F, -0.4F, 2.8F, 6.6F, 1.6F, 7, 0),
+					new Lock("tail_tip", 0, -7, 5.4F, -0.9F, 7, -0.2F, 1.8F, 1.8F, 1.1F, 7, 0));
 			default -> List.of();
 		};
 	}
@@ -185,7 +188,7 @@ public class HairModel extends EntityModel<AvatarRenderState> {
 					.addBox(-4.65F, -7, -1.8F, 9.3F, 3.4F, 6.4F)
 					.addBox(-4.6F, -3.7F, 1.8F, 9.2F, 1.8F, 2.7F)
 					.addBox(-4, -9.3F, -4.1F, 8, 0.7F, 8.2F)
-					.addBox(-1.4F, -8, 4.2F, 2.8F, 2.8F, 1.7F);
+					.addBox(-0.9F, -7.5F, 4.2F, 1.8F, 1.6F, 1.2F);
 			default -> throw new IllegalArgumentException(style + " has no close-fitting base");
 		};
 	}
