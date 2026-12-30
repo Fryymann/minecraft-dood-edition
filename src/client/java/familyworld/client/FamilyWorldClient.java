@@ -21,12 +21,17 @@ public class FamilyWorldClient implements ClientModInitializer {
 	public static final RenderStateDataKey<Integer> FORM = RenderStateDataKey.create(() -> "familyworld super mode form");
 	public static final RenderStateDataKey<PlayerProfile> PROFILE = RenderStateDataKey.create(() -> "familyworld profile");
 
+	/** Super mode rank, which adds to the look. */
+	public static final RenderStateDataKey<Integer> RANK = RenderStateDataKey.create(() -> "familyworld super mode rank");
+
 	private static final KeyMapping.Category KEYS = KeyMapping.Category.register(FamilyWorld.id("main"));
 
 	private static final KeyMapping TRANSFORM = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 			"key.familyworld.transform", InputConstants.Type.KEYBOARD, InputConstants.KEY_G, KEYS));
 	private static final KeyMapping EDIT_PROFILE = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 			"key.familyworld.profile", InputConstants.Type.KEYBOARD, InputConstants.KEY_H, KEYS));
+	private static final KeyMapping SKILLS = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+			"key.familyworld.skills", InputConstants.Type.KEYBOARD, InputConstants.KEY_K, KEYS));
 
 	@Override
 	public void onInitializeClient() {
@@ -36,6 +41,8 @@ public class FamilyWorldClient implements ClientModInitializer {
 		ModelLayerRegistry.registerModelLayer(EyesModel.WHITES, () -> EyesModel.createLayer(2));
 		ModelLayerRegistry.registerModelLayer(EyesModel.IRISES, () -> EyesModel.createLayer(1));
 		ModelLayerRegistry.registerModelLayer(AuraModel.LAYER, AuraModel::createLayer);
+		ModelLayerRegistry.registerModelLayer(ShardsModel.LAYER, ShardsModel::createLayer);
+		EnergyBar.register();
 
 		LivingEntityRenderLayerRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
 			if (renderer instanceof AvatarRenderer<?> avatar) {
@@ -51,6 +58,9 @@ public class FamilyWorldClient implements ClientModInitializer {
 			}
 			while (EDIT_PROFILE.consumeClick()) {
 				if (client.player != null) client.gui.setScreen(new ProfileScreen(client.player));
+			}
+			while (SKILLS.consumeClick()) {
+				if (client.player != null) client.gui.setScreen(new SkillsScreen(client.player));
 			}
 		});
 

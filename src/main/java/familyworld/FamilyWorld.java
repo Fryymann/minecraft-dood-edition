@@ -1,5 +1,8 @@
 package familyworld;
 
+import familyworld.skill.RareFinds;
+import familyworld.skill.SkillCommand;
+import familyworld.skill.Skills;
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.resources.Identifier;
 
@@ -8,6 +11,9 @@ public class FamilyWorld implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		RareFinds.initialize();
+		Skills.initialize();
+		SkillCommand.initialize();
 		SuperMode.initialize();
 		SuperModeCommand.initialize();
 		OldSaves.initialize();

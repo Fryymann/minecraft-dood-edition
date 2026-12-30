@@ -28,12 +28,15 @@ public class SuperModeLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
 	private static final Identifier EYES = FamilyWorld.id("textures/entity/super_mode_eyes.png");
 	private static final Identifier AURA = FamilyWorld.id("textures/entity/super_mode_aura.png");
 	private static final int EYE_WHITE = 0xF5FAFA;
+	/** Where the ground is, in blocks below the model's origin. */
+	private static final float FEET = 1.5F;
 	private static final int FULL_BRIGHT = 0xF000F0;
 
 	private final Map<HairStyle, HairModel> hair = new EnumMap<>(HairStyle.class);
 	private final EyesModel whites;
 	private final EyesModel irises;
 	private final AuraModel aura;
+	private final ShardsModel shards;
 
 	public SuperModeLayer(RenderLayerParent<AvatarRenderState, PlayerModel> parent, EntityModelSet models) {
 		super(parent);
@@ -43,6 +46,7 @@ public class SuperModeLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
 		this.whites = new EyesModel(models.bakeLayer(EyesModel.WHITES));
 		this.irises = new EyesModel(models.bakeLayer(EyesModel.IRISES));
 		this.aura = new AuraModel(models.bakeLayer(AuraModel.LAYER));
+		this.shards = new ShardsModel(models.bakeLayer(ShardsModel.LAYER));
 	}
 
 	@Override
@@ -52,7 +56,11 @@ public class SuperModeLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
 		PlayerProfile profile = state.getDataOrDefault(FamilyWorldClient.PROFILE, PlayerProfile.DEFAULT);
 
 		float scroll = state.ageInTicks * 0.03F;
-		draw(collector, aura, state, poseStack, RenderTypes.energySwirl(AURA, 0, scroll % 1.0F), profile.auraColor(), 0);
+		int rank = form >= SuperMode.SUPER ? state.getDataOrDefault(FamilyWorldClient.RANK, 1) : 1;
+		drawAura(collector, state, poseStack, 1 + (rank - 1) * 0.06F, 1 + (rank - 1) * 0.12F, scroll, profile.auraColor());
+		// From rank 3 there is a second, paler flame inside the first. From rank 4, crystals circle the player.
+		if (rank >= 3) drawAura(collector, state, poseStack, 0.7F, 0.95F, scroll * 1.6F, ARGB.srgbLerp(0.55F, profile.auraColor(), 0xFFFFFF));
+		if (rank >= 4) draw(collector, shards, state, poseStack, RenderTypes.entityCutout(HAIR), profile.auraColor(), state.outlineColor);
 
 		if (form >= SuperMode.SUPER) {
 			poseStack.pushPose();
@@ -63,6 +71,16 @@ public class SuperModeLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
 			draw(collector, irises, state, poseStack, RenderTypes.entityCutout(EYES), profile.eyeColor(), state.outlineColor);
 			poseStack.popPose();
 		}
+	}
+
+	/** The aura grows from the ground up, so its size is measured from the feet. */
+	private void drawAura(SubmitNodeCollector collector, AvatarRenderState state, PoseStack poseStack, float width, float height, float scroll, int color) {
+		poseStack.pushPose();
+		poseStack.translate(0, FEET, 0);
+		poseStack.scale(width, height, width);
+		poseStack.translate(0, -FEET, 0);
+		draw(collector, aura, state, poseStack, RenderTypes.energySwirl(AURA, 0, scroll % 1.0F), color, 0);
+		poseStack.popPose();
 	}
 
 	private static void draw(SubmitNodeCollector collector, EntityModel<AvatarRenderState> model, AvatarRenderState state,
