@@ -10,7 +10,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
@@ -18,7 +17,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 /** Every skill in a list on the left, and what the chosen one does on the right. */
-public class SkillsScreen extends Screen {
+public class SkillsScreen extends MenuScreen {
 	private static final int LIST = 126;
 	private static final int DETAIL = 190;
 	private static final int GAP = 6;
@@ -26,12 +25,7 @@ public class SkillsScreen extends Screen {
 	private static final int PAD = 8;
 	private static final int ROW = 40;
 
-	private static final int PANEL_COLOR = 0xD0101018;
-	private static final int EDGE_COLOR = 0xFF50505C;
-	private static final int TEXT = 0xFFFFFFFF;
-	private static final int SOFT_TEXT = 0xFFB8B8C4;
 	private static final int BAR_COLOR = 0xFF4CD964;
-	private static final int READY_COLOR = 0xFFFFC93C;
 
 	private final LocalPlayer player;
 	private Skill selected = Skills.ALL.getFirst();
@@ -47,9 +41,10 @@ public class SkillsScreen extends Screen {
 
 	@Override
 	protected void init() {
+		super.init();
 		listX = (width - LIST - GAP - DETAIL) / 2;
 		detailX = listX + LIST + GAP;
-		top = Math.max(20, (height - HEIGHT) / 2 + 6);
+		top = Math.max(CONTENT_TOP, (height - HEIGHT) / 2);
 		int y = top;
 		for (Skill skill : Skills.ALL) {
 			addRenderableWidget(new Row(listX, y, skill));
@@ -84,7 +79,6 @@ public class SkillsScreen extends Screen {
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		super.extractRenderState(graphics);
-		graphics.centeredText(font, title, width / 2, top - 14, TEXT);
 
 		SkillProgress progress = Skills.progress(player, selected);
 		int x = detailX + PAD;
@@ -146,11 +140,6 @@ public class SkillsScreen extends Screen {
 			graphics.fill(x, y, x + 6, y + 6, 0xFF000000);
 			graphics.fill(x + 1, y + 1, x + 5, y + 5, i < rank ? READY_COLOR : 0xFF3A3A44);
 		}
-	}
-
-	@Override
-	public boolean isPauseScreen() {
-		return false;
 	}
 
 	private final class Row extends AbstractButton {

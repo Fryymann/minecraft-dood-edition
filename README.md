@@ -2,11 +2,15 @@
 
 Our own Minecraft Java Edition mod. It uses Fabric on Minecraft 26.4.1.
 
+Press **K** to open the menu. It has a tab for each part of the mod: **Skills** and **My Look**. Press K again, or Escape, to close it. The keys can be changed in Options > Controls.
+
+To add a tab, extend `MenuScreen` and add it to the list in `MenuScreen.open`. Give something its own key only if players use it in the middle of the action, like transforming.
+
 ## Super mode
 
 Press **G** to charge up and transform, and G again to power down.
 
-Press **H** to design your own super mode: its name, hair style, hair size, hair, eye and aura colors, eye height, and lightning. If the eyes don't line up with your skin, use the eye height slider. Everyone starts with the same look, called Super Mode. Both keys can be changed in Options > Controls.
+Press **K** and pick the **My Look** tab to design your own super mode: its name, hair style, hair size, hair, eye and aura colors, eye height, and lightning. If the eyes don't line up with your skin, use the eye height slider. Everyone starts with the same look, called Super Mode.
 
 Save keeps your look in `config/familyworld/profiles/` in your Minecraft folder, one file per Minecraft account. It follows you into every world, and other players with the mod see it. Looks don't change strength or speed. Ranks do, and each rank also adds a little to how super mode looks.
 
@@ -18,7 +22,7 @@ The settings in a profile are in `PlayerProfile.java`, and the hair shapes are i
 
 ## Skills
 
-Press **K** to see your skills. The more you do something, the better you get at it. Every skill has 5 ranks with 10 levels each. At level 10, bring a rare crystal and press **Rank up!** to start the next rank.
+Press **K** to see your skills, on the first tab of the menu. The more you do something, the better you get at it. Every skill has 5 ranks with 10 levels each. At level 10, bring a rare crystal and press **Rank up!** to start the next rank.
 
 | Skill | How it levels up | What it does |
 |---|---|---|

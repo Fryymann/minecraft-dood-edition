@@ -12,6 +12,7 @@ import familyworld.PlayerProfile;
 import familyworld.SuperMode;
 import familyworld.client.ProfileScreen;
 import familyworld.client.ProfileStore;
+import familyworld.client.SkillsScreen;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -45,6 +46,24 @@ public class ProfileClientTest implements FabricClientGameTest {
 			world.getConnection().waitForChunksRender();
 			expect(world, context, PlayerProfile.DEFAULT);
 
+			// The menu key closes the menu, but not while typing a name. H no longer does anything.
+			context.getInput().pressKey(InputConstants.KEY_H);
+			context.waitTicks(3);
+			context.runOnClient(client -> {
+				if (client.gui.screen() != null) throw new AssertionError("H opened " + client.gui.screen());
+			});
+			openEditor(context);
+			click(context, "Name of your super mode");
+			context.getInput().pressKey(InputConstants.KEY_K);
+			context.waitTicks(3);
+			context.waitForScreen(ProfileScreen.class);
+			click(context, "My Look");
+			context.getInput().pressKey(InputConstants.KEY_K);
+			context.waitTicks(3);
+			context.runOnClient(client -> {
+				if (client.gui.screen() != null) throw new AssertionError("the menu key left open " + client.gui.screen());
+			});
+
 			// Cancelling must change nothing.
 			openEditor(context);
 			context.takeScreenshot("profile-1-editor-default");
@@ -60,6 +79,14 @@ public class ProfileClientTest implements FabricClientGameTest {
 			click(context, "Eye color #E8283C");
 			retype(context, "Aura color", "#12ab34");
 			click(context, "Lightning: OFF");
+
+			// Visiting another tab keeps the changes, and the save below must include them.
+			click(context, "Skills");
+			context.waitForScreen(SkillsScreen.class);
+			context.waitTicks(5);
+			context.takeScreenshot("menu-skills-tab");
+			click(context, "My Look");
+			context.waitForScreen(ProfileScreen.class);
 			context.waitTicks(5);
 			context.takeScreenshot("profile-2-editor-designed");
 			click(context, "Save");
@@ -141,7 +168,10 @@ public class ProfileClientTest implements FabricClientGameTest {
 	}
 
 	private static void openEditor(ClientGameTestContext context) {
-		context.getInput().pressKey(InputConstants.KEY_H);
+		context.getInput().pressKey(InputConstants.KEY_K);
+		context.waitForScreen(SkillsScreen.class);
+		context.waitTick();
+		click(context, "My Look");
 		context.waitForScreen(ProfileScreen.class);
 		context.waitTicks(5);
 	}
