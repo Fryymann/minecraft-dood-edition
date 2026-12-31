@@ -42,3 +42,7 @@ replay_*.log
 # settings for this computer
 
 .env
+
+# python
+
+__pycache__/

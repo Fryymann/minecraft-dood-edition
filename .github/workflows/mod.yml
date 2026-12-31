@@ -24,6 +24,7 @@ jobs:
           java-version: 25
           cache: gradle
       - run: ./gradlew build
+      - run: python3 -m py_compile server.py
       - run: python3 scripts/test_update_game.py
         env:
           FW_TEST_BUILD: 1
