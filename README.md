@@ -56,6 +56,39 @@ Ranks 4 and 5 can only be given by someone with cheats on:
 
 To add a skill, extend `Skill`, add it to `Skills.ALL`, and add its texts to `en_us.json`. The skills screen, saving, ranking up and commands then work for it.
 
+## The wagon and its camp
+
+A large covered wagon with two oxen that rolls along the path you walk, and turns into a camp wherever you stop. There is only one in the world.
+
+**The first wagon** comes from a command for now. In a world without cheats, whoever hosts it opens Options > World Options, turns on Allow Cheats, and types `/wagon create`. Cheats can be turned off again after that. Everything else about the wagon works without them.
+
+| Do this to the wagon | What happens |
+|---|---|
+| Right-click | Opens the storage everyone shares. The fuller it is, the slower the wagon rolls, most of all uphill |
+| Sneak and right-click on the road | Sets up camp |
+| Sneak and right-click in camp | Says you're ready to go. When a second player does it too within 30 seconds, the camp is packed up and the wagon follows the first one |
+
+**The camp** has a campfire, up to four bedrolls, and a barrel where each player finds their own 9 slots. It needs some flat, dry ground, and uneven ground may leave room for fewer bedrolls.
+
+- Monsters can't come within 16 blocks, and can't hurt you there. Outside camp and on the road, they can.
+- Nobody can break the camp's blocks. They disappear when you pack up.
+- Bedrolls and beds skip the night, but when you die you come back at the wagon, wherever it is. In a world without a wagon, beds work as usual.
+
+**On the road**, the wagon is picky about where it goes:
+
+- **Trees and other solid blocks** stop it. The ones to clear light up in orange. It rolls over anything one block high, and through leaves.
+- **Deep water** needs a raft: when the wagon stops at the shore, right-click it with 16 logs and 4 string. A raft lasts for one crossing.
+- **Walkways over water** don't count, unless they are a real bridge: 3 blocks wide, of planks, logs, slabs, stairs or bricks.
+- **Cliffs and ladders** stop it. It climbs up to 2 blocks at a time and drops up to 3. Come back to it and find another way.
+
+| Command (needs cheats) | What it does |
+|---|---|
+| `/wagon create` | Puts the wagon in front of you, and makes you its leader. If there already is one, it moves here with everything in it |
+| `/wagon solo true` | Lets one player pack up the camp alone, for testing. `false` turns it off again |
+| `/wagon remove` | Takes the wagon and its camp away. What was in it is kept for the next one |
+
+The numbers for all of this are at the top of `Wagon.java`, `Trail.java`, `Camp.java` and `WagonData.java`.
+
 ## Build and run
 
 You need JDK 25. `./install` can download it into `~/.local/share/jdks/temurin-25`, and `./update` then builds with it. For the commands below, set `JAVA_HOME` to that folder.
@@ -90,7 +123,7 @@ Both work on Linux, and in WSL, where they update the Windows game. `./install` 
 
 **Keep it original.** Ideas can be inspired by shows, games, films and books, but the mod only contains our own generic versions of them. Don't use names, characters, logos, artwork, music or sounds that belong to someone else, in the game, the code, file names or release notes.
 
-`./update` also has an option to build your own changes and put them in your game. It only gets new code when you are on `main`, so work on another branch is left alone.
+`./update` also has an option to build your own changes and put them in your game. `./update try` puts them in a separate game instead, called **Family World Test** in the launcher, with its own worlds and settings. It only gets new code when you are on `main`, so work on another branch is left alone.
 
 To share a change with everyone:
 
