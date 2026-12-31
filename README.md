@@ -56,9 +56,11 @@ Ranks 4 and 5 can only be given by someone with cheats on:
 
 To add a skill, extend `Skill`, add it to `Skills.ALL`, and add its texts to `en_us.json`. The skills screen, saving, ranking up and commands then work for it.
 
-## The wagon and its camp (being tested)
+## The wagon and its camp
 
-A large covered wagon with two oxen that rolls along the path you walk, and turns into a camp wherever you stop. There is only one in the world. Nobody gets it until the version number goes up.
+A large covered wagon with two oxen that rolls along the path you walk, and turns into a camp wherever you stop. There is only one in the world.
+
+**The first wagon** comes from a command for now. In a world without cheats, whoever hosts it opens Options > World Options, turns on Allow Cheats, and types `/wagon create`. Cheats can be turned off again after that. Everything else about the wagon works without them.
 
 | Do this to the wagon | What happens |
 |---|---|
