@@ -181,12 +181,12 @@ public class Wagon extends Entity {
 			Vec3 way = to.subtract(from);
 			length += way.horizontalDistance();
 			from = to;
+			// Past this the wagon only needs to know how long the trail is. That land may not be loaded any more, and looking would load it.
+			if (length > FRONT + LOOK_AHEAD) continue;
 			Status stop = null;
-			if (length <= FRONT + LOOK_AHEAD) {
-				int before = blocks.size();
-				findBlocks(level, to, way, blocks);
-				if (blocks.size() > before) stop = Status.IN_THE_WAY;
-			}
+			int before = blocks.size();
+			findBlocks(level, to, way, blocks);
+			if (blocks.size() > before) stop = Status.IN_THE_WAY;
 			if (step.kind() == Trail.Kind.OVER_WATER && isWalkway(level, to, way) && !properBridge(level, to, way)) stop = Status.OVER_WATER;
 			if (step.kind() == Trail.Kind.DEEP_WATER) {
 				if (!raft) stop = Status.NEEDS_RAFT;

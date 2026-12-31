@@ -1,5 +1,10 @@
 package familyworld.wagon;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -7,14 +12,19 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
 
 import familyworld.FamilyWorld;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -27,6 +37,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
+import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -34,6 +45,7 @@ import net.minecraft.world.phys.Vec3;
  * is far away and not loaded.
  */
 final class WagonData extends SavedData {
+	private static final Logger LOGGER = LogUtils.getLogger();
 	/** Six rows shared by everyone, and one row for each player. */
 	static final int SHARED_SLOTS = 54;
 	static final int OWN_SLOTS = 9;
@@ -77,6 +89,60 @@ final class WagonData extends SavedData {
 		this.solo = solo;
 		this.shared.load(shared);
 		own.forEach((player, items) -> own(player).load(items));
+	}
+
+	static void initialize() {
+		ServerLifecycleEvents.SERVER_STARTING.register(server -> recover(file(server)));
+		ServerLifecycleEvents.BEFORE_SAVE.register((server, flush, force) -> keepCopy(file(server)));
+	}
+
+	private static Path file(MinecraftServer server) {
+		return server.getWorldPath(LevelResource.DATA).resolve(TYPE.id().getNamespace()).resolve(TYPE.id().getPath() + ".dat");
+	}
+
+	/**
+	 * The game writes straight over the old file, so a power cut at that moment damages it. The game would then start with an
+	 * empty wagon and save that over everyone's things. This brings back the copy from the save before instead.
+	 */
+	static void recover(Path file) {
+		if (!Files.exists(file) || isWhole(file)) return;
+		try {
+			Files.move(file, file.resolveSibling(file.getFileName() + "_damaged"), StandardCopyOption.REPLACE_EXISTING);
+			Path copy = copyOf(file);
+			if (Files.exists(copy)) {
+				Files.copy(copy, file);
+				LOGGER.warn("The wagon's file {} was damaged, so the wagon is back to how it was one save earlier.", file);
+			} else {
+				LOGGER.error("The wagon's file {} was damaged and there is no copy, so the wagon starts out empty.", file);
+			}
+		} catch (IOException e) {
+			// Better not to start than to save an empty wagon over the damaged one.
+			throw new UncheckedIOException("Could not recover the wagon's file " + file, e);
+		}
+	}
+
+	/** Called before each save, when the file still holds the last one. */
+	static void keepCopy(Path file) {
+		if (!Files.exists(file) || !isWhole(file)) return;
+		try {
+			Path part = file.resolveSibling(file.getFileName() + "_part");
+			Files.copy(file, part, StandardCopyOption.REPLACE_EXISTING);
+			Files.move(part, copyOf(file), StandardCopyOption.REPLACE_EXISTING);
+		} catch (IOException e) {
+			LOGGER.warn("Could not copy the wagon's file {}", file, e);
+		}
+	}
+
+	private static Path copyOf(Path file) {
+		return file.resolveSibling(file.getFileName() + "_old");
+	}
+
+	private static boolean isWhole(Path file) {
+		try {
+			return NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap()).contains("data");
+		} catch (IOException | RuntimeException e) {
+			return false;
+		}
 	}
 
 	static WagonData get(MinecraftServer server) {

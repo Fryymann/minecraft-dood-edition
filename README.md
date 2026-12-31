@@ -89,12 +89,15 @@ A large covered wagon with two oxen that rolls along the path you walk, and turn
 
 The numbers for all of this are at the top of `Wagon.java`, `Trail.java`, `Camp.java` and `WagonData.java`.
 
+What is in the wagon is saved in `data/familyworld/wagon.dat` in the world folder. The save before it is kept next to it as `wagon.dat_old`. If the game crashes while saving and damages the first file, the next start brings the older one back by itself.
+
 ## Build and run
 
 You need JDK 25. `./install` can download it into `~/.local/share/jdks/temurin-25`, and `./update` then builds with it. For the commands below, set `JAVA_HOME` to that folder.
 
 - `./gradlew build` makes the mod file in `build/libs/`.
 - `./gradlew runClient` starts Minecraft with the mod loaded.
+- `./gradlew runGameTest` runs the quick server tests. They are also part of every build.
 - `./gradlew runClientGameTest` runs the in-game tests. Screenshots go to `build/run/clientGameTest/screenshots/`.
 
 ## Install or update
@@ -130,6 +133,8 @@ To share a change with everyone:
 1. Raise `version` in `gradle.properties`.
 2. Merge the change to `main`. GitHub builds the mod and publishes that version within a few minutes.
 3. Everyone runs `./update`. Do this before playing together, so all the computers match.
+
+Players can only join a server that has the same first two version numbers, so 0.9.0 and 0.9.1 can play together but 0.9 and 0.10 can't. The game tells them when theirs is different. Raise the middle number when a change needs a new version on both sides, and update the server right after publishing it.
 
 Changes merged without a new version number are not published. To change the Minecraft or Fabric versions, edit `gradle.properties`, and the updater follows it.
 

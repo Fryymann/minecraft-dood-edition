@@ -46,6 +46,7 @@ public final class Wagons {
 	private Wagons() { }
 
 	public static void initialize() {
+		WagonData.initialize();
 		Camp.initialize();
 		CommandRegistrationCallback.EVENT.register((dispatcher, registries, environment) -> dispatcher.register(Commands.literal("wagon")
 				.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
