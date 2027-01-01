@@ -95,6 +95,15 @@ The numbers for all of this are at the top of `Wagon.java`, `Trail.java`, `Camp.
 
 What is in the wagon is saved in `data/familyworld/wagon.dat` in the world folder. The save before it is kept next to it as `wagon.dat_old`. If the game crashes while saving and damages the first file, the next start brings the older one back by itself.
 
+## The way along the trail
+
+In the journey's world (seed 159), the game shows the way to the town:
+
+- **The arrow** in the top left corner follows the trail, so it also leads around water and forest. It is green while you are on the trail and orange when you are more than 16 blocks away from it. Then it points back to the trail, a little further ahead. Below it is how far the next stop is.
+- **A yellow beam of light** stands at each of the four stops and at the town. Like the land, it only shows within your render distance.
+
+The arrow goes away when you reach the town. F1 hides it with the rest of the screen. Other worlds don't show any of this. The trail is in `trails/159.txt`, and the distances are at the top of `TrailGuide.java`.
+
 ## Build and run
 
 You need JDK 25. `./install` can download it into `~/.local/share/jdks/temurin-25`, and `./update` then builds with it. For the commands below, set `JAVA_HOME` to that folder.

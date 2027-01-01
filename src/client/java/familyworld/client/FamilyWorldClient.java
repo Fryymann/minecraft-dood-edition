@@ -53,6 +53,7 @@ public class FamilyWorldClient implements ClientModInitializer {
 		ModelLayerRegistry.registerModelLayer(WagonModel.LAYER, WagonModel::createLayer);
 		EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, Wagons.WAGON, WagonRenderer::new);
 		EnergyBar.register();
+		TrailGuide.register();
 		ClientPlayNetworking.registerGlobalReceiver(OpenWagonPayload.TYPE, (payload, context) -> {
 			if (context.player().level().getEntity(payload.wagon()) instanceof Wagon wagon) context.client().gui.setScreen(new WagonScreen(context.player(), wagon));
 		});

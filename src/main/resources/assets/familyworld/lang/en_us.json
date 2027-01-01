@@ -118,5 +118,9 @@
 	"message.familyworld.camp.keep": "This is part of the camp. It comes along when you pack up.",
 	"message.familyworld.camp.enter": "You're safe in camp.",
 	"message.familyworld.camp.leave": "You left the camp. Be careful out there!",
-	"message.familyworld.wagon.load": "The wagon is %s%% full. The fuller it is, the slower it rolls."
+	"message.familyworld.wagon.load": "The wagon is %s%% full. The fuller it is, the slower it rolls.",
+	"hud.familyworld.trail.on": "On the trail",
+	"hud.familyworld.trail.off": "Off the trail by %s blocks",
+	"hud.familyworld.trail.stop": "Stop %s: %s blocks to go",
+	"hud.familyworld.trail.town": "The town: %s blocks to go"
 }

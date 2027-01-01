@@ -19,6 +19,7 @@ public class FamilyWorld implements ModInitializer {
 		SuperModeCommand.initialize();
 		OldSaves.initialize();
 		Wagons.initialize();
+		Journey.initialize();
 	}
 
 	public static Identifier id(String path) {
