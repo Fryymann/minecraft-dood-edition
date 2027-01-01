@@ -5,6 +5,7 @@ import java.util.List;
 
 import com.mojang.blaze3d.platform.InputConstants;
 
+import familyworld.client.WagonScreen;
 import familyworld.wagon.Camp;
 import familyworld.wagon.Wagon;
 import familyworld.wagon.Wagons;
@@ -12,7 +13,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
-import net.fabricmc.fabric.api.entity.FakePlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -63,14 +63,13 @@ public class CampClientTest implements FabricClientGameTest {
 	}
 
 	private static void setUp(ClientGameTestContext context, TestSingleplayerContext world) {
-		// The way a player does it: sneak and right-click.
+		// The way a player does it: right-click the wagon and press the button.
 		run(world, "tp @a 0.5 -60 4.5 facing 0.5 -58.5 7.5");
 		context.waitTicks(5);
-		context.getInput().holdKey(InputConstants.KEY_LSHIFT);
-		context.waitTicks(5);
 		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+		context.waitForScreen(WagonScreen.class);
+		context.clickScreenButton("screen.familyworld.wagon.camp");
 		context.waitTicks(5);
-		context.getInput().releaseKey(InputConstants.KEY_LSHIFT);
 		List<BlockPos> camp = camp(world);
 		check(camp.size() == 10, "blocks in the camp, instead of a campfire, a barrel and four bedrolls: " + camp.size());
 		run(world, "tp @a ~13 -52 ~-5 facing entity @e[type=familyworld:wagon,limit=1]");
@@ -90,7 +89,7 @@ public class CampClientTest implements FabricClientGameTest {
 
 	private static void storage(ClientGameTestContext context, TestSingleplayerContext world) {
 		onServer(world, player -> {
-			find(player.level()).interact(player, InteractionHand.MAIN_HAND, Vec3.ZERO);
+			find(player.level()).act(player, Wagon.Action.STORAGE);
 			for (int slot = 0; slot < 54; slot++) player.containerMenu.getSlot(slot).set(new ItemStack(Items.COBBLESTONE, slot < 27 ? 64 : 32));
 			return null;
 		});
@@ -103,9 +102,6 @@ public class CampClientTest implements FabricClientGameTest {
 			check(player.containerMenu.getSlot(0).getItem().isEmpty(), "the barrel isn't empty");
 			player.containerMenu.getSlot(0).set(new ItemStack(Items.DIAMOND, 3));
 			player.closeContainer();
-			// Someone else sees their own things there, not these.
-			FakePlayer other = FakePlayer.get(player.level());
-			other.setPos(player.position());
 			return null;
 		});
 	}
@@ -189,25 +185,31 @@ public class CampClientTest implements FabricClientGameTest {
 		run(world, "tp @a " + beside(world));
 		context.waitTicks(5);
 		// One player alone can't, however often they try.
-		sneakUse(world);
-		sneakUse(world);
+		act(world, Wagon.Action.MOVE);
+		act(world, Wagon.Action.MOVE);
 		check(camp(world).size() == 10, "one player packed up the camp alone");
-		onServer(world, player -> {
-			FakePlayer other = FakePlayer.get(player.level());
-			other.setShiftKeyDown(true);
-			find(player.level()).interact(other, InteractionHand.MAIN_HAND, Vec3.ZERO);
-			return null;
-		});
-		check(camp(world).isEmpty(), "the camp is still there after two players agreed: " + camp(world));
+		onServer(world, player -> find(player.level()).interact(player, InteractionHand.MAIN_HAND, Vec3.ZERO));
+		context.waitForScreen(WagonScreen.class);
+		context.waitTicks(10);
+		context.takeScreenshot("camp-6-vote");
+		context.clickScreenButton("screen.familyworld.wagon.call_off");
+		context.waitTicks(10);
+		check(onServer(world, player -> find(player.level()).view().vote().isEmpty()), "the vote wasn't called off");
+		// Two players voting is in ServerTest.
+		run(world, "wagon solo true");
+		context.clickScreenButton("screen.familyworld.wagon.move");
+		context.waitTicks(10);
+		context.setScreen(() -> null);
+		check(camp(world).isEmpty(), "the camp is still there after the vote: " + camp(world));
 		int dropped = onServer(world, player -> player.level().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(30)).size());
 		check(dropped == 0, "packing up dropped items: " + dropped);
 		double full = topSpeed(context, world);
 
 		// Setting up again, alone this time.
-		sneakUse(world);
+		act(world, Wagon.Action.CAMP);
 		check(camp(world).size() == 10, "the second camp is not complete");
 		onServer(world, player -> {
-			find(player.level()).interact(player, InteractionHand.MAIN_HAND, Vec3.ZERO);
+			find(player.level()).act(player, Wagon.Action.STORAGE);
 			check(player.containerMenu.getSlot(0).getItem().getCount() == 64, "the shared storage was not saved");
 			for (int slot = 0; slot < 54; slot++) player.containerMenu.getSlot(slot).set(ItemStack.EMPTY);
 			player.containerMenu.getSlot(0).set(new ItemStack(Items.EMERALD));
@@ -217,8 +219,7 @@ public class CampClientTest implements FabricClientGameTest {
 			player.closeContainer();
 			return null;
 		});
-		run(world, "wagon solo true");
-		sneakUse(world);
+		act(world, Wagon.Action.MOVE);
 		check(camp(world).isEmpty(), "solo mode doesn't let one player pack up");
 		double empty = topSpeed(context, world);
 		check(full < empty * 0.8 && full > empty * 0.6, "blocks per tick when 75% full: " + full + ", and empty: " + empty);
@@ -226,7 +227,7 @@ public class CampClientTest implements FabricClientGameTest {
 
 	/** A new wagon far away takes over everything, and the old one and its camp are gone. */
 	private static void newWagon(ClientGameTestContext context, TestSingleplayerContext world) {
-		sneakUse(world);
+		act(world, Wagon.Action.CAMP);
 		check(camp(world).size() == 10, "the third camp is not complete");
 		List<BlockPos> old = camp(world);
 		run(world, "tp @a 400 -60 0 0 0");
@@ -235,7 +236,7 @@ public class CampClientTest implements FabricClientGameTest {
 		context.waitTicks(5);
 		onServer(world, player -> {
 			for (BlockPos pos : old) check(player.level().getBlockState(pos).isAir(), "the old camp is still there");
-			find(player.level()).interact(player, InteractionHand.MAIN_HAND, Vec3.ZERO);
+			find(player.level()).act(player, Wagon.Action.STORAGE);
 			check(player.containerMenu.getSlot(0).getItem().is(Items.EMERALD), "the new wagon is empty");
 			player.closeContainer();
 			return null;
@@ -263,11 +264,9 @@ public class CampClientTest implements FabricClientGameTest {
 		return best;
 	}
 
-	private static void sneakUse(TestSingleplayerContext world) {
+	private static void act(TestSingleplayerContext world, Wagon.Action action) {
 		onServer(world, player -> {
-			player.setShiftKeyDown(true);
-			find(player.level()).interact(player, InteractionHand.MAIN_HAND, Vec3.ZERO);
-			player.setShiftKeyDown(false);
+			find(player.level()).act(player, action);
 			return null;
 		});
 	}

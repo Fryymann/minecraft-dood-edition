@@ -57,7 +57,7 @@ final class Trail {
 	record Step(Vec3 pos, Kind kind) {
 		static final Codec<Step> CODEC = RecordCodecBuilder.create(i -> i.group(
 				Vec3.CODEC.fieldOf("pos").forGetter(Step::pos),
-				Codec.INT.xmap(k -> Kind.values()[k], Kind::ordinal).fieldOf("kind").forGetter(Step::kind)).apply(i, Step::new));
+				Codec.intRange(0, Kind.values().length - 1).xmap(k -> Kind.values()[k], Kind::ordinal).fieldOf("kind").forGetter(Step::kind)).apply(i, Step::new));
 	}
 
 	final List<Step> steps = new ArrayList<>();

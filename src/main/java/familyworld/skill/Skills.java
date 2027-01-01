@@ -12,6 +12,8 @@ import familyworld.SuperModeSkill;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -19,6 +21,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -59,6 +62,10 @@ public final class Skills {
 				if (player.tickCount % 20 == 0 && player.isAlive() && !player.isSpectator()) everySecond(player);
 			}
 		});
+		// Coming back from the End makes a new player. Fabric moves the form over to it first, but nothing moves the boosts.
+		Identifier afterCopying = FamilyWorld.id("after_copying");
+		ServerPlayerEvents.AFTER_RESPAWN.addPhaseOrdering(Event.DEFAULT_PHASE, afterCopying);
+		ServerPlayerEvents.AFTER_RESPAWN.register(afterCopying, (before, player, alive) -> ALL.forEach(skill -> skill.changed(player)));
 	}
 
 	public static Optional<Skill> byId(String id) {

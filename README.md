@@ -62,11 +62,15 @@ A large covered wagon with two oxen that rolls along the path you walk, and turn
 
 **The first wagon** comes from a command for now. In a world without cheats, whoever hosts it opens Options > World Options, turns on Allow Cheats, and types `/wagon create`. Cheats can be turned off again after that. Everything else about the wagon works without them.
 
-| Do this to the wagon | What happens |
+Right-click the wagon to open its menu, which also says what the wagon is waiting for:
+
+| In the menu | What happens |
 |---|---|
-| Right-click | Opens the storage everyone shares. The fuller it is, the slower the wagon rolls, most of all uphill |
-| Sneak and right-click on the road | Sets up camp |
-| Sneak and right-click in camp | Says you're ready to go. When a second player does it too within 30 seconds, the camp is packed up and the wagon follows the first one |
+| Storage | Opens the storage everyone shares. The fuller it is, the slower the wagon rolls, most of all uphill |
+| Add to raft | Sets aside 16 logs and 4 string for the next deep water, from what you carry and then from the storage. Works anywhere and at any time |
+| Rest the oxen | Stops the wagon where it is, without a camp. Any player can do this, and moving on takes a vote |
+| Set up camp | Turns the wagon into a camp |
+| Ask to move on, or to lead the wagon | Starts a vote. When more than half of the players within 48 blocks say yes within 60 seconds, the camp is packed up and the wagon follows the one who asked. Leaving camp always takes at least two players |
 
 **The camp** has a campfire, up to four bedrolls, and a barrel where each player finds their own 9 slots. It needs some flat, dry ground, and uneven ground may leave room for fewer bedrolls.
 
@@ -77,17 +81,28 @@ A large covered wagon with two oxen that rolls along the path you walk, and turn
 **On the road**, the wagon is picky about where it goes:
 
 - **Trees and other solid blocks** stop it. The ones to clear light up in orange. It rolls over anything one block high, and through leaves.
-- **Deep water** needs a raft: when the wagon stops at the shore, right-click it with 16 logs and 4 string. A raft lasts for one crossing.
+- **Deep water** needs a raft: add 16 logs and 4 string in the wagon's menu, then lead it into the water. A raft lasts for one crossing.
 - **Walkways over water** don't count, unless they are a real bridge: 3 blocks wide, of planks, logs, slabs, stairs or bricks.
 - **Cliffs and ladders** stop it. It climbs up to 2 blocks at a time and drops up to 3. Come back to it and find another way.
 
 | Command (needs cheats) | What it does |
 |---|---|
 | `/wagon create` | Puts the wagon in front of you, and makes you its leader. If there already is one, it moves here with everything in it |
-| `/wagon solo true` | Lets one player pack up the camp alone, for testing. `false` turns it off again |
+| `/wagon solo true` | Lets one player move the wagon without a vote, for testing. `false` turns it off again |
 | `/wagon remove` | Takes the wagon and its camp away. What was in it is kept for the next one |
 
 The numbers for all of this are at the top of `Wagon.java`, `Trail.java`, `Camp.java` and `WagonData.java`.
+
+What is in the wagon is saved in `data/familyworld/wagon.dat` in the world folder. The save before it is kept next to it as `wagon.dat_old`. If the game crashes while saving and damages the first file, the next start brings the older one back by itself.
+
+## The way along the trail
+
+In the journey's world (seed 159), the game shows the way to the town:
+
+- **The arrow** in the top left corner follows the trail, so it also leads around water and forest. It is green while you are on the trail and orange when you are more than 16 blocks away from it. Then it points back to the trail, a little further ahead. Below it is how far the next stop is.
+- **A yellow beam of light** stands at each of the four stops and at the town. Like the land, it only shows within your render distance.
+
+The arrow goes away when you reach the town. F1 hides it with the rest of the screen. Other worlds don't show any of this. The trail is in `trails/159.txt`, and the distances are at the top of `TrailGuide.java`.
 
 ## Build and run
 
@@ -95,6 +110,7 @@ You need JDK 25. `./install` can download it into `~/.local/share/jdks/temurin-2
 
 - `./gradlew build` makes the mod file in `build/libs/`.
 - `./gradlew runClient` starts Minecraft with the mod loaded.
+- `./gradlew runGameTest` runs the quick server tests. They are also part of every build.
 - `./gradlew runClientGameTest` runs the in-game tests. Screenshots go to `build/run/clientGameTest/screenshots/`.
 
 ## Install or update
@@ -130,6 +146,8 @@ To share a change with everyone:
 1. Raise `version` in `gradle.properties`.
 2. Merge the change to `main`. GitHub builds the mod and publishes that version within a few minutes.
 3. Everyone runs `./update`. Do this before playing together, so all the computers match.
+
+Players can only join a server that has the same first two version numbers, so 0.9.0 and 0.9.1 can play together but 0.9 and 0.10 can't. The game tells them when theirs is different. Raise the middle number when a change needs a new version on both sides, and update the server right after publishing it.
 
 Changes merged without a new version number are not published. To change the Minecraft or Fabric versions, edit `gradle.properties`, and the updater follows it.
 

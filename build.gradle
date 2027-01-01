@@ -33,10 +33,12 @@ dependencies {
 
 processResources {
 	def version = project.version
+	// Players can only join a server on the same version, up to the last number. Otherwise the game tells them which one they need.
+	def compatible = version.toString().replaceAll(/\.\d+$/, '.x')
 	inputs.property "version", version
 
 	filesMatching("fabric.mod.json") {
-		expand "version": version
+		expand "version": version, "compatible": compatible
 	}
 }
 
@@ -80,7 +82,7 @@ fabricApi {
 	configureTests {
 		createSourceSet = true
 		modId = "familyworld-test"
-		enableGameTests = false
+		enableGameTests = true
 		enableClientGameTests = true
 	}
 }

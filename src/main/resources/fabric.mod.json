@@ -17,5 +17,8 @@
 		"minecraft": "~26.4.1",
 		"java": ">=25",
 		"fabric-api": "*"
+	},
+	"custom": {
+		"fabric:mod_protocol_v1": "${compatible}"
 	}
 }

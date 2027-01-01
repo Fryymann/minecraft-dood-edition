@@ -6,6 +6,8 @@ import familyworld.FamilyWorld;
 import familyworld.HairStyle;
 import familyworld.PlayerProfile;
 import familyworld.TogglePayload;
+import familyworld.wagon.OpenWagonPayload;
+import familyworld.wagon.Wagon;
 import familyworld.wagon.Wagons;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -51,6 +53,10 @@ public class FamilyWorldClient implements ClientModInitializer {
 		ModelLayerRegistry.registerModelLayer(WagonModel.LAYER, WagonModel::createLayer);
 		EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, Wagons.WAGON, WagonRenderer::new);
 		EnergyBar.register();
+		TrailGuide.register();
+		ClientPlayNetworking.registerGlobalReceiver(OpenWagonPayload.TYPE, (payload, context) -> {
+			if (context.player().level().getEntity(payload.wagon()) instanceof Wagon wagon) context.client().gui.setScreen(new WagonScreen(context.player(), wagon));
+		});
 
 		LivingEntityRenderLayerRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
 			if (renderer instanceof AvatarRenderer<?> avatar) {
