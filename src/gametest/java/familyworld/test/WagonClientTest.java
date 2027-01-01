@@ -2,6 +2,7 @@ package familyworld.test;
 
 import com.mojang.blaze3d.platform.InputConstants;
 
+import familyworld.client.WagonScreen;
 import familyworld.wagon.Wagon;
 import familyworld.wagon.Wagons;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -100,16 +101,39 @@ public class WagonClientTest implements FabricClientGameTest {
 		settle(context, world);
 		expect(world, Wagon.Status.NEEDS_RAFT);
 		check(wagon(world).z < 87, "the wagon went into the water: " + wagon(world));
+		// The leader swims back with logs in hand, and there is string in the storage.
+		look(context, 180);
+		context.getInput().holdKey(InputConstants.KEY_W);
+		for (int i = 0; i < 80 && context.computeOnClient(client -> client.player.getZ()) > wagon(world).z + 3.5; i++) {
+			if (context.computeOnClient(client -> client.player.isInWater())) context.getInput().holdKeyFor(InputConstants.KEY_SPACE, 5);
+			else context.waitTicks(2);
+		}
+		context.getInput().releaseKey(InputConstants.KEY_W);
 		world.getServer().runOnServer(server -> {
 			ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-			Wagon wagon = find(server.overworld());
-			for (ItemStack stack : new ItemStack[] {new ItemStack(Items.SPRUCE_LOG, 20), new ItemStack(Items.STRING, 9)}) {
-				player.setItemInHand(InteractionHand.MAIN_HAND, stack);
-				wagon.interact(player, InteractionHand.MAIN_HAND, Vec3.ZERO);
-			}
-			check(player.getMainHandItem().getCount() == 9 - Wagon.RAFT_STRING, "string left: " + player.getMainHandItem().getCount());
+			find(server.overworld()).act(player, Wagon.Action.STORAGE);
+			player.containerMenu.getSlot(0).set(new ItemStack(Items.STRING, 9));
+			player.closeContainer();
+			player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.SPRUCE_LOG, 20));
+		});
+		context.getInput().lookAt(180, 0);
+		context.waitTicks(10);
+		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+		context.waitForScreen(WagonScreen.class);
+		context.waitTicks(10);
+		context.takeScreenshot("wagon-4-menu");
+		context.clickScreenButton("screen.familyworld.wagon.raft");
+		context.waitTicks(10);
+		context.takeScreenshot("wagon-4-menu-ready");
+		world.getServer().runOnServer(server -> {
+			ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+			check(find(server.overworld()).view().raftReady(), "the raft is not ready: " + find(server.overworld()).view());
+			check(player.getMainHandItem().getCount() == 20 - Wagon.RAFT_LOGS, "logs left: " + player.getMainHandItem().getCount());
+			check(find(server.overworld()).view().storedString() == 9 - Wagon.RAFT_STRING, "string left: " + find(server.overworld()).view());
 			player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
 		});
+		context.setScreen(() -> null);
+		walkTo(context, world, 115);
 		world.getServer().waitFor(server -> find(server.overworld()).getZ() > 99, 600);
 		check(world.getServer().computeOnServer(server -> find(server.overworld()).isAfloat()), "the wagon crossed without its raft");
 		look(context, 165);
@@ -124,7 +148,7 @@ public class WagonClientTest implements FabricClientGameTest {
 		world.getServer().runOnServer(server -> {
 			ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
 			// The leader stands 9 blocks ahead of the middle of the wagon, close enough to its storage.
-			find(server.overworld()).interact(player, InteractionHand.MAIN_HAND, Vec3.ZERO);
+			find(server.overworld()).act(player, Wagon.Action.STORAGE);
 			for (int slot = 0; slot < 54; slot++) player.containerMenu.getSlot(slot).set(new ItemStack(Items.COBBLESTONE, 64));
 			player.closeContainer();
 		});

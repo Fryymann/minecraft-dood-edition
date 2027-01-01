@@ -6,11 +6,14 @@ import java.util.Deque;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 import org.jspecify.annotations.Nullable;
 
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.UUIDUtil;
@@ -26,6 +29,7 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.util.Mth;
+import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
@@ -89,14 +93,23 @@ public class Wagon extends Entity {
 	/** A raft is carried along this many blocks after landing, so a swamp doesn't need one for every pond. */
 	private static final double RAFT_LASTS = 32;
 	private static final double WHEEL_RADIUS = 0.7;
-	/** How long a second player has to agree to break camp, in ticks. */
-	private static final int TIME_TO_AGREE = 30 * 20;
+	/** How long a vote lasts, in ticks. Players this close to the wagon count. */
+	private static final int VOTE_TIME = 60 * 20;
+	private static final double PARTY_DISTANCE = 48;
+	/** How far away the menu still works, from the middle of the wagon. */
+	public static final double MENU_DISTANCE = 14;
 
 	private static final EntityDataAccessor<Boolean> AFLOAT = SynchedEntityData.defineId(Wagon.class, EntityDataSerializers.BOOLEAN);
 	private static final EntityDataAccessor<Float> OXEN_YAW = SynchedEntityData.defineId(Wagon.class, EntityDataSerializers.FLOAT);
 	private static final EntityDataAccessor<Float> OXEN_PITCH = SynchedEntityData.defineId(Wagon.class, EntityDataSerializers.FLOAT);
 
+	public static final Predicate<ItemStack> LOG = stack -> stack.is(ItemTags.LOGS);
+	public static final Predicate<ItemStack> STRING = stack -> stack.is(Items.STRING);
+
 	public enum Status { PARKED, ROLLING, NEAR_LEADER, NO_WAY, IN_THE_WAY, NEEDS_RAFT, OVER_WATER, LEADER_AWAY }
+
+	/** The buttons in the wagon's menu. {@code MOVE} asks for a vote, or agrees to the one that is going on. */
+	public enum Action { STORAGE, RAFT, REST, CAMP, MOVE, STAY }
 
 	private final Trail trail = new Trail();
 	/** Ground already covered that the back wheels are still on, nearest first. */
@@ -111,9 +124,11 @@ public class Wagon extends Entity {
 	/** How much further the raft in use can be carried. 0 when there is none. */
 	private double raftLeft;
 	private double sinceCreak;
-	/** The player who wants to break camp, and until when a second one can agree. */
-	private @Nullable UUID wantsToGo;
-	private long wantsToGoUntil;
+	/** The player who wants to move the wagon and have it follow them, or null when there is no vote. */
+	private @Nullable UUID asker;
+	private long voteEnds;
+	private final Set<UUID> yes = new LinkedHashSet<>();
+	private final Set<UUID> no = new LinkedHashSet<>();
 	private final Set<UUID> inCamp = new HashSet<>();
 
 	/** Client only: how far the wheels have turned, in radians. */
@@ -144,6 +159,10 @@ public class Wagon extends Entity {
 			data.setPlace(new WagonData.Place(position(), getYRot()));
 			if (data.camped()) Camp.guard(level, position());
 			if (tickCount % 10 == 0) tellCampers(level, data);
+			if (tickCount % 5 == 0) {
+				countVotes(level, data);
+				updateView(level, data);
+			}
 		} else {
 			Vec3 moved = position().subtract(xo, yo, zo);
 			oldWheels = wheels;
@@ -396,67 +415,159 @@ public class Wagon extends Entity {
 				: Component.translatable("message.familyworld.wagon.needs_raft", logs, RAFT_LOGS, string, RAFT_STRING);
 	}
 
-	/** Opens the storage. Sneaking sets up camp or packs it up, and at deep water logs and string go towards the raft. */
+	/** Opens the wagon's menu, whatever the player is holding. */
 	@Override
 	public InteractionResult interact(Player player, InteractionHand hand, Vec3 location) {
 		if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
-		if (!(player instanceof ServerPlayer server)) return InteractionResult.SUCCESS;
-		ItemStack held = player.getItemInHand(hand);
-		if (player.isSecondaryUseActive()) {
-			WagonData data = WagonData.get(server.level().getServer());
-			if (data.camped()) breakCamp(server, data);
-			else makeCamp(server, data);
-		} else if (status == Status.NEEDS_RAFT && (held.is(ItemTags.LOGS) || held.is(Items.STRING))) {
-			addToRaft(server, held);
-		} else {
-			Camp.openShared(server);
+		if (player instanceof ServerPlayer server && ServerPlayNetworking.canSend(server, OpenWagonPayload.TYPE)) {
+			updateView(server.level(), WagonData.get(server.level().getServer()));
+			ServerPlayNetworking.send(server, new OpenWagonPayload(getId()));
 		}
 		return InteractionResult.SUCCESS;
 	}
 
-	private void addToRaft(ServerPlayer player, ItemStack held) {
-		boolean log = held.is(ItemTags.LOGS);
-		int used = Math.min(held.getCount(), log ? RAFT_LOGS - logs : RAFT_STRING - string);
-		if (log) logs += used;
-		else string += used;
-		held.consume(used, player);
-		if (used > 0) playSound(SoundEvents.ITEM_FRAME_PLACE, 0.7F, 1);
-		player.sendOverlayMessage(raftProgress());
+	/** Does what a button in the menu says. */
+	public void act(ServerPlayer player, Action action) {
+		if (isRemoved() || !player.isAlive() || player.isSpectator() || player.level() != level() || !player.position().closerThan(position(), MENU_DISTANCE)) return;
+		ServerLevel level = player.level();
+		WagonData data = WagonData.get(level.getServer());
+		switch (action) {
+			case STORAGE -> Camp.openShared(player);
+			case RAFT -> addToRaft(player, data);
+			case REST -> {
+				if (leader == null || isAfloat()) return;
+				setLeader(null);
+				status = Status.PARKED;
+				tellAll(Component.translatable("message.familyworld.wagon.resting", player.getDisplayName()));
+			}
+			case CAMP -> {
+				if (!data.camped()) makeCamp(player, data);
+			}
+			case MOVE -> {
+				if (asker == null) {
+					if (player.getUUID().equals(leader)) return;
+					asker = player.getUUID();
+					voteEnds = level.getGameTime() + VOTE_TIME;
+				}
+				boolean asks = yes.isEmpty();
+				no.remove(player.getUUID());
+				yes.add(player.getUUID());
+				if (countVotes(level, data) && asks) tellAll(Component.translatable("message.familyworld.wagon.vote", player.getDisplayName(), VOTE_TIME / 20));
+			}
+			case STAY -> {
+				if (asker == null) return;
+				yes.remove(player.getUUID());
+				no.add(player.getUUID());
+				// The one who asked can also take it back.
+				if (player.getUUID().equals(asker)) endVote("message.familyworld.wagon.vote_stopped");
+				else countVotes(level, data);
+			}
+		}
+		updateView(level, data);
+	}
+
+	/** Takes what the raft still needs from the player, and then from the storage. */
+	private void addToRaft(ServerPlayer player, WagonData data) {
+		int before = logs + string;
+		for (Container from : List.of(player.getInventory(), data.shared)) {
+			logs += take(from, LOG, RAFT_LOGS - logs);
+			string += take(from, STRING, RAFT_STRING - string);
+		}
+		if (logs + string > before) playSound(SoundEvents.ITEM_FRAME_PLACE, 0.7F, 1);
+	}
+
+	private static int take(Container from, Predicate<ItemStack> wanted, int most) {
+		int taken = 0;
+		for (int slot = 0; slot < from.getContainerSize() && taken < most; slot++) {
+			if (wanted.test(from.getItem(slot))) taken += from.removeItem(slot, most - taken).getCount();
+		}
+		return taken;
+	}
+
+	public static int count(Container in, Predicate<ItemStack> wanted) {
+		int count = 0;
+		for (int slot = 0; slot < in.getContainerSize(); slot++) {
+			if (wanted.test(in.getItem(slot))) count += in.getItem(slot).getCount();
+		}
+		return count;
+	}
+
+	/** Keeps what was set aside for a raft when this wagon takes the place of another. */
+	void takeRaftFrom(Wagon old) {
+		logs = old.logs;
+		string = old.string;
 	}
 
 	private void makeCamp(ServerPlayer player, WagonData data) {
 		data.setPlace(new WagonData.Place(position(), getYRot()));
-		if (!isAfloat() && Camp.setUp(player.level(), data)) {
-			setLeader(null);
-			// This message already says the camp is safe.
-			for (ServerPlayer other : player.level().players()) if (Camp.protects(other)) inCamp.add(other.getUUID());
-			tellAll(Component.translatable(data.solo() ? "message.familyworld.camp.set_up_solo" : "message.familyworld.camp.set_up", player.getDisplayName()));
-		} else if (player.getUUID().equals(leader)) {
+		if (isAfloat() || !Camp.setUp(player.level(), data)) {
 			player.sendOverlayMessage(Component.translatable("message.familyworld.camp.no_room"));
-		} else {
-			// Otherwise the wagon could be stuck here when its leader leaves the game.
-			setLeader(player);
-			player.sendOverlayMessage(Component.translatable("message.familyworld.camp.no_room_lead"));
-		}
-	}
-
-	/** One player asks and another agrees. The wagon then follows the one who asked. */
-	private void breakCamp(ServerPlayer player, WagonData data) {
-		ServerLevel level = player.level();
-		boolean asked = wantsToGo != null && level.getGameTime() < wantsToGoUntil;
-		ServerPlayer first = asked && level.getPlayerByUUID(wantsToGo) instanceof ServerPlayer found ? found : null;
-		if (!data.solo() && (first == null || first == player)) {
-			wantsToGo = player.getUUID();
-			wantsToGoUntil = level.getGameTime() + TIME_TO_AGREE;
-			tellAll(Component.translatable("message.familyworld.camp.ready", player.getDisplayName(), TIME_TO_AGREE / 20));
 			return;
 		}
-		ServerPlayer leads = data.solo() || first == null ? player : first;
-		wantsToGo = null;
-		Camp.packUp(level, data);
-		setLeader(leads);
-		playSound(SoundEvents.ITEM_FRAME_PLACE, 1, 0.8F);
-		tellAll(Component.translatable("message.familyworld.camp.packed_up", leads.getDisplayName()));
+		setLeader(null);
+		clearVote();
+		// This message already says the camp is safe.
+		for (ServerPlayer other : player.level().players()) if (Camp.protects(other)) inCamp.add(other.getUUID());
+		tellAll(Component.translatable("message.familyworld.camp.set_up", player.getDisplayName()));
+	}
+
+	/** More than half of the players near the wagon. Leaving camp takes at least two, unless {@code /wagon solo} allows one. */
+	private static int votesNeeded(WagonData data, int party) {
+		if (data.solo()) return 1;
+		return Math.max(data.camped() ? 2 : 1, party / 2 + 1);
+	}
+
+	private List<UUID> party(ServerLevel level) {
+		return level.getPlayers(p -> p.isAlive() && !p.isSpectator() && p.position().closerThan(position(), PARTY_DISTANCE)).stream().map(Entity::getUUID).toList();
+	}
+
+	/** Moves the wagon or ends the vote once it is decided. Returns whether the vote is still going on. */
+	private boolean countVotes(ServerLevel level, WagonData data) {
+		if (asker == null) return false;
+		List<UUID> party = party(level);
+		int needed = votesNeeded(data, party.size());
+		long agree = yes.stream().filter(party::contains).count();
+		long against = no.stream().filter(party::contains).count();
+		if (!party.contains(asker)) {
+			endVote("message.familyworld.wagon.vote_stopped");
+		} else if (agree >= needed) {
+			ServerPlayer leads = (ServerPlayer) level.getPlayerByUUID(asker);
+			boolean camped = data.camped();
+			clearVote();
+			if (camped) Camp.packUp(level, data);
+			setLeader(leads);
+			playSound(SoundEvents.ITEM_FRAME_PLACE, 1, 0.8F);
+			tellAll(Component.translatable(camped ? "message.familyworld.camp.packed_up" : "message.familyworld.wagon.follows", leads.getDisplayName()));
+		} else if (against > 0 && Math.max(party.size(), needed) - against < needed || level.getGameTime() >= voteEnds) {
+			endVote("message.familyworld.wagon.vote_failed");
+		}
+		return asker != null;
+	}
+
+	private void endVote(String message) {
+		clearVote();
+		tellAll(Component.translatable(message));
+	}
+
+	private void clearVote() {
+		asker = null;
+		yes.clear();
+		no.clear();
+	}
+
+	private void updateView(ServerLevel level, WagonData data) {
+		ServerPlayer leads = leader != null && level.getPlayerByUUID(leader) instanceof ServerPlayer found ? found : null;
+		ServerPlayer asks = asker != null && level.getPlayerByUUID(asker) instanceof ServerPlayer found ? found : null;
+		Optional<WagonView.Vote> vote = asks == null ? Optional.empty()
+				: Optional.of(new WagonView.Vote(asks.getPlainTextName(), List.copyOf(yes), List.copyOf(no), votesNeeded(data, party(level).size()), voteEnds));
+		WagonView view = new WagonView(status, data.camped(), Optional.ofNullable(leader), leads == null ? "" : leads.getPlainTextName(), (int) Math.round(data.load() * 100),
+				logs, string, count(data.shared, LOG), count(data.shared, STRING), vote);
+		if (!view.equals(view())) setAttached(Wagons.VIEW, view);
+	}
+
+	/** What the menu shows, which players near the wagon also know. */
+	public WagonView view() {
+		return getAttachedOrElse(Wagons.VIEW, WagonView.EMPTY);
 	}
 
 	private void tellAll(Component message) {

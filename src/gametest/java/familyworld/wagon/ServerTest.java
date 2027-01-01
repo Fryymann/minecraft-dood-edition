@@ -16,9 +16,10 @@ import net.minecraft.nbt.NbtIo;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.PlayerList;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -78,7 +79,7 @@ public class ServerTest {
 		return NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap()).getStringOr("data", "");
 	}
 
-	/** Two players camp and leave together, and then one walks far ahead over a long bridge. */
+	/** Players vote, camp and leave together, get a raft ready, and then one walks far ahead over a long bridge. */
 	@GameTest(maxTicks = 200)
 	public void wagonWithTwoPlayers(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
@@ -101,19 +102,57 @@ public class ServerTest {
 		for (ServerPlayer player : List.of(first, second)) {
 			player.setNoGravity(true);
 			player.setPos(4, y + 1, z + 4.5);
-			player.setShiftKeyDown(true);
 		}
 		Wagon wagon = new Wagon(Wagons.WAGON, level);
 		wagon.place(new Vec3(0.5, y + 1, z + 0.5), -90);
 		data.setWagon(wagon.getUUID());
 
-		wagon.interact(first, InteractionHand.MAIN_HAND, Vec3.ZERO);
+		// The raft takes what a player carries and then what is in the storage, wherever the wagon is.
+		first.getInventory().add(new ItemStack(Items.BIRCH_LOG, 10));
+		data.shared.setItem(3, new ItemStack(Items.OAK_LOG, 10));
+		data.shared.setItem(4, new ItemStack(Items.STRING, 10));
+		wagon.act(first, Wagon.Action.RAFT);
+		wagon.act(first, Wagon.Action.RAFT);
+		helper.assertTrue(wagon.view().raftReady() && wagon.view().storedLogs() == 4 && wagon.view().storedString() == 6, "the raft took the wrong things: " + wagon.view());
+		data.shared.clearContent();
+
+		wagon.act(first, Wagon.Action.CAMP);
 		helper.assertTrue(data.camp().size() == 10, "blocks in the camp: " + data.camp().size());
-		wagon.interact(first, InteractionHand.MAIN_HAND, Vec3.ZERO);
-		wagon.interact(first, InteractionHand.MAIN_HAND, Vec3.ZERO);
-		helper.assertTrue(data.camped(), "one player broke camp alone");
-		wagon.interact(second, InteractionHand.MAIN_HAND, Vec3.ZERO);
-		helper.assertTrue(!data.camped(), "two players couldn't break camp");
+		wagon.act(first, Wagon.Action.MOVE);
+		wagon.act(first, Wagon.Action.MOVE);
+		helper.assertTrue(data.camped() && wagon.view().vote().isPresent(), "one player broke camp alone");
+		wagon.act(second, Wagon.Action.STAY);
+		helper.assertTrue(data.camped() && wagon.view().vote().isEmpty(), "the vote goes on after a no that decides it");
+		second.setPos(4, y + 1, z + 30);
+		wagon.act(first, Wagon.Action.MOVE);
+		wagon.act(second, Wagon.Action.MOVE);
+		helper.assertTrue(data.camped(), "a player voted from too far away");
+		second.setPos(4, y + 1, z + 4.5);
+		wagon.act(second, Wagon.Action.MOVE);
+		helper.assertTrue(!data.camped() && wagon.view().leader().filter(first.getUUID()::equals).isPresent(), "two players couldn't break camp");
+
+		// On the road a third player makes two of three enough, and the one who asked leads.
+		ServerPlayer third = helper.makeMockServerPlayerInLevel();
+		third.setNoGravity(true);
+		third.setPos(4, y + 1, z + 4.5);
+		wagon.act(second, Wagon.Action.MOVE);
+		helper.assertTrue(wagon.view().vote().orElseThrow().needed() == 2, "votes needed: " + wagon.view().vote());
+		wagon.act(first, Wagon.Action.STAY);
+		helper.assertTrue(wagon.view().vote().isPresent(), "one no of three ended the vote");
+		wagon.act(third, Wagon.Action.MOVE);
+		helper.assertTrue(wagon.view().leader().filter(second.getUUID()::equals).isPresent(), "the wagon doesn't follow the player who won the vote");
+		// Resting stops it without a camp, until they vote again.
+		wagon.act(first, Wagon.Action.REST);
+		Vec3 resting = wagon.position();
+		for (int i = 0; i < 20; i++) {
+			second.setPos(4 + i * 0.4, y + 1, z + 0.5);
+			wagon.tick();
+		}
+		helper.assertTrue(!data.camped() && wagon.status() == Wagon.Status.PARKED && wagon.position().equals(resting), "the wagon doesn't rest: " + wagon.status());
+		second.setPos(4, y + 1, z + 4.5);
+		wagon.act(first, Wagon.Action.MOVE);
+		wagon.act(third, Wagon.Action.MOVE);
+		level.getServer().getPlayerList().remove(third);
 
 		for (int x = 6; x < length; x++) {
 			first.setPos(x, y + 1, z + 0.5);

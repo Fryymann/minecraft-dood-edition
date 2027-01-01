@@ -49,8 +49,6 @@ final class WagonData extends SavedData {
 	/** Six rows shared by everyone, and one row for each player. */
 	static final int SHARED_SLOTS = 54;
 	static final int OWN_SLOTS = 9;
-	/** How far away players can still use the storage, from the middle of the wagon. */
-	private static final double REACH = 14;
 
 	/** Where the wagon is and which way it faces. */
 	record Place(Vec3 pos, float yaw) {
@@ -251,7 +249,7 @@ final class WagonData extends SavedData {
 		@Override
 		public boolean stillValid(Player player) {
 			return place != null && (camped() || !campOnly) && player.level().dimension() == Level.OVERWORLD
-					&& player.position().closerThan(place.pos, REACH);
+					&& player.position().closerThan(place.pos, Wagon.MENU_DISTANCE);
 		}
 	}
 }

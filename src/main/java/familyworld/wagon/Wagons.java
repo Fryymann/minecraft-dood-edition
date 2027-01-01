@@ -10,6 +10,8 @@ import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -43,11 +45,20 @@ public final class Wagons {
 	static final AttachmentType<List<BlockPos>> IN_THE_WAY = AttachmentRegistry.create(FamilyWorld.id("wagon_in_the_way"),
 			b -> b.syncWith(BlockPos.STREAM_CODEC.apply(ByteBufCodecs.list(Wagon.MOST_LIT)), AttachmentSyncPredicate.all()));
 
+	/** What the wagon's menu shows. Registered here for the same reason. */
+	static final AttachmentType<WagonView> VIEW = AttachmentRegistry.create(FamilyWorld.id("wagon_view"),
+			b -> b.syncWith(WagonView.CODEC, AttachmentSyncPredicate.all()));
+
 	private Wagons() { }
 
 	public static void initialize() {
 		WagonData.initialize();
 		Camp.initialize();
+		PayloadTypeRegistry.clientboundPlay().register(OpenWagonPayload.TYPE, OpenWagonPayload.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(WagonActionPayload.TYPE, WagonActionPayload.CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(WagonActionPayload.TYPE, (payload, context) -> {
+			if (context.player().level().getEntity(payload.wagon()) instanceof Wagon wagon) wagon.act(context.player(), payload.action());
+		});
 		CommandRegistrationCallback.EVENT.register((dispatcher, registries, environment) -> dispatcher.register(Commands.literal("wagon")
 				.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
 				.then(Commands.literal("create").executes(Wagons::create))
@@ -62,6 +73,7 @@ public final class Wagons {
 			context.getSource().sendFailure(Component.translatable("command.familyworld.wagon.overworld"));
 			return 0;
 		}
+		List<? extends Wagon> old = player.level().getEntities(WAGON, w -> true);
 		WagonData data = clear(context);
 		// In front of the player, side on, or right where they stand if there is no room.
 		Trail.Step spot = Trail.ground(player.level(), player.position().add(Vec3.directionFromRotation(0, player.getYRot()).scale(7)));
@@ -69,6 +81,7 @@ public final class Wagons {
 		Wagon wagon = new Wagon(WAGON, player.level());
 		wagon.place(at, player.getYRot() - 90);
 		wagon.setLeader(player);
+		if (!old.isEmpty()) wagon.takeRaftFrom(old.getFirst());
 		data.setWagon(wagon.getUUID());
 		data.setPlace(new WagonData.Place(at, wagon.getYRot()));
 		player.level().addFreshEntity(wagon);
