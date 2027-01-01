@@ -213,6 +213,26 @@ def swap_jars(mods, new, old):
         Path(f"{path}.old").unlink()
 
 
+def jar_changes(mods, mod_name, mod, api):
+    """The mod files to add, and the old copies of them to take away. ./server uses this too."""
+    new, old = {}, []
+    api_name = f"fabric-api-{api}.jar"
+    installed = find_jars(mods.parent, API_JAR)
+    if [path.name for path in installed] != [api_name]:
+        print(f"Downloading Fabric API {api}...")
+        url = f"{FABRIC_API}/{api}/{api_name}"
+        data = download(url)
+        check_sha256(api_name, data, download(url + ".sha256").decode())
+        new[api_name] = data
+        old += installed
+
+    installed = find_jars(mods.parent, MOD_JAR)
+    if [path.name for path in installed] != [mod_name] or sha256(installed[0].read_bytes()) != sha256(mod):
+        new[mod_name] = mod
+        old += installed
+    return new, old
+
+
 def read_launcher(path):
     try:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
@@ -257,7 +277,7 @@ def install(game, source, yes, test=False):
         minecraft, loader, api = (properties[key] for key in ("minecraft_version", "loader_version", "fabric_api_version"))
     except KeyError as missing:
         raise Problem(f"gradle.properties is missing {missing}.")
-    changes, new, old = [], {}, []
+    changes = []
 
     # Fabric Loader: the same version file and launcher profile that Fabric's own installer makes.
     # Other launchers, such as Prism, have no profile list and manage Fabric Loader themselves.
@@ -272,21 +292,7 @@ def install(game, source, yes, test=False):
     if version_data or outdated:
         changes.append(f'Set up Fabric Loader {loader} for Minecraft {minecraft}, as "{name}" in the launcher')
 
-    api_name = f"fabric-api-{api}.jar"
-    installed = find_jars(mods.parent, API_JAR)
-    if [path.name for path in installed] != [api_name]:
-        print(f"Downloading Fabric API {api}...")
-        url = f"{FABRIC_API}/{api}/{api_name}"
-        data = download(url)
-        check_sha256(api_name, data, download(url + ".sha256").decode())
-        new[api_name] = data
-        old += installed
-
-    installed = find_jars(mods.parent, MOD_JAR)
-    if [path.name for path in installed] != [mod_name] or sha256(installed[0].read_bytes()) != sha256(mod):
-        new[mod_name] = mod
-        old += installed
-
+    new, old = jar_changes(mods, mod_name, mod, api)
     replaced = {path.name for path in old} & set(new)
     changes += [f"Remove {path.name}" for path in old if path.name not in replaced]
     changes += [f"{'Replace' if name in replaced else 'Add'} {name}" for name in new]

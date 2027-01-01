@@ -135,6 +135,35 @@ It gets the latest project code, shows which version you have, and asks before c
 
 Both work on Linux, and in WSL, where they update the Windows game. `./install` also finds Prism Launcher instances, and saves the game folder you choose in `.env`. To change it later, edit `.env`, or run `./install` again after deleting it. `.env.example` lists the settings.
 
+## The shared server
+
+`./server` runs a server that is always on, so people can play together from different houses without anyone hosting. It needs a Linux computer with systemd, and about 4 GB of free memory.
+
+On the computer that will run it:
+
+```
+git clone https://github.com/Fryymann/minecraft-dood-edition.git
+cd minecraft-dood-edition
+./server setup
+```
+
+It asks who can join, then installs the shared version of the mod and starts the server. From then on it starts with the computer. The world, player list and backups are in `~/family-world-server`, not in this project, because the project is public. `.env.example` shows how to change that folder and the memory.
+
+| Command | What it does |
+|---|---|
+| `./server status` | Shows whether it is running, and who is playing |
+| `./server allow <player>` | Lets a player join. `remove` takes it back |
+| `./server run <command>` | Runs a game command, such as `./server run supermode grant <player>` |
+| `./server update` | Backs up the world and gets the shared version of the mod. Run `git pull` first. Everyone else runs `./update` |
+| `./server backup` | Backs up the world now. This also happens every night, and the last 7 are kept |
+| `./server stop`, `./server start` | Stops or starts it |
+
+Nobody is the host on a server, so everyone needs `/supermode grant` once, admins too.
+
+**To restore a backup**, stop the server, rename its `world` folder, and unpack the backup in its place with `tar -xzf backups/<file>` from the server folder.
+
+**Playing from another house:** don't open a port on your router. Install [Tailscale](https://tailscale.com/download) on the server computer, [share that computer](https://tailscale.com/docs/features/sharing) with the player, and have them join its Tailscale address in Minecraft.
+
 ## Change the mod
 
 **Keep it original.** Ideas can be inspired by shows, games, films and books, but the mod only contains our own generic versions of them. Don't use names, characters, logos, artwork, music or sounds that belong to someone else, in the game, the code, file names or release notes.

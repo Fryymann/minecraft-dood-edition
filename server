@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Runs the shared Family World server on this computer. ./server shows the commands.
+# Settings can go in a .env file. See .env.example.
+
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" || exit 1
+if [[ -f .env ]]; then
+	set -a
+	source ./.env
+	set +a
+fi
+exec python3 server.py "$@"
